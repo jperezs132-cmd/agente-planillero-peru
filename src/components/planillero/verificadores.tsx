@@ -21,6 +21,7 @@ interface DniResult {
   consultado: boolean;
   titular?: { nombres: string; apellidoPaterno: string; apellidoMaterno: string };
   fuente?: string;
+  requiereToken?: boolean;
   observaciones: string[];
 }
 
@@ -63,6 +64,9 @@ function VerificadorDNI() {
   const [dni, setDni] = useState('');
   const [resultado, setResultado] = useState<DniResult | null>(null);
   const [loading, setLoading] = useState(false);
+  const [tokenApisperu, setTokenApisperu] = useState('');
+  const [tokenApiPeruDev, setTokenApiPeruDev] = useState('');
+  const [mostrarTokens, setMostrarTokens] = useState(false);
 
   async function verificar() {
     if (dni.replace(/\D/g, '').length !== 8) {
@@ -75,7 +79,11 @@ function VerificadorDNI() {
       const res = await fetch('/api/verificar/dni', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ dni }),
+        body: JSON.stringify({
+          dni,
+          tokenApisperu: tokenApisperu || undefined,
+          tokenApiPeruDev: tokenApiPeruDev || undefined,
+        }),
       });
       if (!res.ok) throw new Error();
       const data = await res.json();
@@ -83,7 +91,11 @@ function VerificadorDNI() {
       if (data.consultado && data.titular) {
         toast.success(`Titular encontrado: ${data.titular.nombres} ${data.titular.apellidoPaterno}`);
       } else if (data.valido) {
-        toast.info('DNI válido por formato, pero no se encontró titular en EsSalud');
+        if (data.requiereToken) {
+          toast.info('DNI válido por formato. Configura un token para consulta RENIEC.');
+        } else {
+          toast.info('DNI válido por formato, titular no encontrado');
+        }
       } else {
         toast.error('DNI inválido');
       }
@@ -99,7 +111,7 @@ function VerificadorDNI() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2"><IdCard className="h-5 w-5" /> Verificador de DNI</CardTitle>
-          <CardDescription>Valida el formato y consulta el titular en la base de EsSalud</CardDescription>
+          <CardDescription>Valida el formato y consulta el titular en RENIEC vía apisperu.com</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="space-y-2">
@@ -114,18 +126,56 @@ function VerificadorDNI() {
             />
             <p className="text-xs text-muted-foreground">Solo 8 dígitos numéricos</p>
           </div>
+
           <Button onClick={verificar} disabled={loading || dni.length !== 8} className="w-full">
             {loading ? (
-              <><span className="animate-spin mr-2">⏳</span> Consultando EsSalud...</>
+              <><span className="animate-spin mr-2">⏳</span> Consultando...</>
             ) : (
               <><Search className="mr-2 h-4 w-4" /> Verificar DNI</>
             )}
           </Button>
+
+          <Button variant="ghost" size="sm" onClick={() => setMostrarTokens(!mostrarTokens)} className="w-full text-xs">
+            {mostrarTokens ? 'Ocultar' : 'Mostrar'} configuración de API (opcional)
+          </Button>
+
+          {mostrarTokens && (
+            <div className="space-y-3 rounded-md border bg-muted/30 p-3">
+              <div className="text-xs font-semibold">Configuración de APIs (opcional)</div>
+              <div className="space-y-2">
+                <Label className="text-xs">Token apisperu.com (gratis, 1000 consultas/mes)</Label>
+                <Input
+                  type="password"
+                  placeholder="Ingresa tu token de apisperu.com"
+                  value={tokenApisperu}
+                  onChange={e => setTokenApisperu(e.target.value)}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Regístrate gratis en <span className="font-mono">apisperu.com</span> → obtén tu token
+                </p>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-xs">Token apiperu.dev (alternativa)</Label>
+                <Input
+                  type="password"
+                  placeholder="Ingresa tu token de apiperu.dev"
+                  value={tokenApiPeruDev}
+                  onChange={e => setTokenApiPeruDev(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
           <Alert>
             <Info className="h-4 w-4" />
             <AlertTitle>¿Cómo funciona?</AlertTitle>
-            <AlertDescription className="text-xs">
-              El sistema valida el formato (8 dígitos) y consulta la API pública de <strong>EsSalud (Acreditación de Asegurados)</strong>, que devuelve los nombres del titular si está registrado. No todos los DNIs aparecen (solo asegurados). La fuente oficial es RENIEC, pero no tiene API pública gratuita.
+            <AlertDescription className="text-xs space-y-1">
+              <div><strong>1.</strong> Valida el formato (8 dígitos).</div>
+              <div><strong>2.</strong> Si hay token configurado, consulta <strong>RENIEC</strong> vía apisperu.com (datos oficiales).</div>
+              <div><strong>3.</strong> Sin token: busca en la base local de trabajadores registrados (para demostración).</div>
+              <div className="text-muted-foreground mt-1">
+                Para DNIs de tus trabajadores ya registrados (ej. <span className="font-mono">44567890</span>) funcionará sin token.
+              </div>
             </AlertDescription>
           </Alert>
         </CardContent>
@@ -174,9 +224,9 @@ function VerificadorDNI() {
                   </Badge>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground">Consultado en EsSalud:</span>
+                  <span className="text-muted-foreground">Titular encontrado:</span>
                   <Badge variant={resultado.consultado ? 'default' : 'secondary'} className="text-xs">
-                    {resultado.consultado ? 'Encontrado' : 'No encontrado'}
+                    {resultado.consultado ? 'Sí' : 'No'}
                   </Badge>
                 </div>
                 {resultado.fuente && (
@@ -217,6 +267,17 @@ function VerificadorDNI() {
                     </div>
                   </div>
                 </>
+              )}
+
+              {/* Aviso si requiere token */}
+              {resultado.requiereToken && (
+                <Alert className="border-amber-200 bg-amber-50">
+                  <AlertTriangle className="h-4 w-4 text-amber-700" />
+                  <AlertTitle className="text-amber-800">Consulta RENIEC disponible</AlertTitle>
+                  <AlertDescription className="text-xs text-amber-700">
+                    Para consultar cualquier DNI contra la base oficial de RENIEC, registra tu token gratuito en <span className="font-mono">apisperu.com</span> (1000 consultas gratis/mes). Luego ingrésalo en la configuración de arriba.
+                  </AlertDescription>
+                </Alert>
               )}
 
               {/* Observaciones */}
@@ -303,9 +364,11 @@ function VerificadorCuenta() {
 
           <Alert>
             <Info className="h-4 w-4" />
-            <AlertTitle>¿Cómo identificar tu banco?</AlertTitle>
-            <AlertDescription className="text-xs">
-              <strong>CCI (20 dígitos)</strong>: los primeros 3 identifican el banco. <strong>Número de cuenta</strong>: la longitud varía por banco (12-14 dígitos). Para identificarlo sin CCI, regístralo con el banco del trabajador.
+            <AlertTitle>¿Qué hace y qué NO hace este verificador?</AlertTitle>
+            <AlertDescription className="text-xs space-y-1">
+              <div><strong>SÍ hace:</strong> Valida formato (longitud correcta), identifica el banco por CCI (3 primeros dígitos = código SBS), muestra el desglose del CCI.</div>
+              <div><strong>NO hace:</strong> No obtiene el titular de la cuenta. En Perú, el nombre del titular de una cuenta bancaria es información protegida por la SBS y solo la entrega el banco al propio titular (con DNI) o vía orden judicial/SUNAT. Para verificar titular: pide al trabajador su boleta de pago o estado de cuenta donde conste el nombre.</div>
+              <div className="mt-1"><strong>CCI (20 dígitos)</strong>: identifica banco exacto. <strong>Número de cuenta (12-14)</strong>: identifica bancos compatibles por longitud.</div>
             </AlertDescription>
           </Alert>
 

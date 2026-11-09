@@ -152,81 +152,139 @@ export function validarFormatoDNI(dni: string): { valido: boolean; mensaje: stri
   return { valido: true, mensaje: 'Formato de DNI válido (8 dígitos)', limpio };
 }
 
-// Consulta a la API gratuita de EsSalud (Acreditación) - devuelve nombres del titular
-// Esta API es pública y gratuita, usada para verificar asegurados
-export async function consultarDNIEssalud(dni: string): Promise<{
+// Consulta de DNI con múltiples proveedores y fallback automático
+// 1. apisperu.com (si hay token configurado) — 1000 consultas gratis/mes, datos RENIEC
+// 2. apiperu.dev (si hay token configurado) — alternativa
+// 3. Base de datos local de trabajadores (para demostración sin internet)
+// 4. Fallback: solo validación de formato
+
+export interface ResultadoConsultaDNI {
   exito: boolean;
   titular?: { nombres: string; apellidoPaterno: string; apellidoMaterno: string };
   fuente: string;
   mensaje: string;
-}> {
+  requiereToken?: boolean;
+}
+
+// Consulta vía apisperu.com (requiere token gratuito de apisperu.com)
+async function consultarApisperu(dni: string, token: string): Promise<ResultadoConsultaDNI> {
   try {
-    // Endpoint histórico de EsSalud (acreditación de asegurados)
-    const url = `https://ww4.essalud.gob.pe:7777/acredita/servlet/Cpreacreditacao?ppTipoDoc=1&ppNumDoc=${dni}&ppTipTrab=0&indSeg=0&indBus=1&x=15&y=13&txCodRes=0`;
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
-    const res = await fetch(url, {
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`https://dniruc.apisperu.com/api/v1/dni/${dni}?token=${token}`, {
       signal: controller.signal,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36',
-        'Accept': 'text/html,application/xhtml+xml,application/xml',
-        'Accept-Language': 'es-PE,es;q=0.9',
-      },
+      headers: { 'Accept': 'application/json' },
     });
     clearTimeout(timeout);
     if (!res.ok) {
-      return { exito: false, fuente: 'EsSalud', mensaje: `Error HTTP ${res.status} al consultar EsSalud` };
+      return { exito: false, fuente: 'apisperu.com', mensaje: `Error HTTP ${res.ok ? '' : res.status}` };
     }
-    const html = await res.text();
-    // Parsear el HTML de respuesta. EsSalud devuelve los datos en formato HTML.
-    // Buscar campos típicos: "APELLIDO PATERNO", "APELLIDO MATERNO", "NOMBRES"
-    const extraer = (regex: RegExp): string | null => {
-      const m = html.match(regex);
-      if (!m || !m[1]) return null;
-      return decodeHtmlEntities(m[1].trim());
-    };
-
-    const apellidoPaterno = extraer(/APELLIDO\s*PATERNO[:\s]*<\/?[^>]*>\s*([^<]+)/i)
-      || extraer(/apellidoPaterno['"\s>:]+([^<"'&]+)/i);
-    const apellidoMaterno = extraer(/APELLIDO\s*MATERNO[:\s]*<\/?[^>]*>\s*([^<]+)/i)
-      || extraer(/apellidoMaterno['"\s>:]+([^<"'&]+)/i);
-    const nombres = extraer(/NOMBRES[:\s]*<\/?[^>]*>\s*([^<]+)/i)
-      || extraer(/nombres['"\s>:]+([^<"'&]+)/i);
-
-    if (apellidoPaterno || apellidoMaterno || nombres) {
+    const data = await res.json();
+    if (data && data.nombres) {
       return {
         exito: true,
         titular: {
-          nombres: nombres || '',
-          apellidoPaterno: apellidoPaterno || '',
-          apellidoMaterno: apellidoMaterno || '',
+          nombres: data.nombres || '',
+          apellidoPaterno: data.apellidoPaterno || '',
+          apellidoMaterno: data.apellidoMaterno || '',
         },
-        fuente: 'EsSalud (Acreditación de Asegurados)',
-        mensaje: 'Titular encontrado en registro de EsSalud',
+        fuente: 'apisperu.com (RENIEC)',
+        mensaje: 'Titular encontrado vía RENIEC (apisperu.com)',
       };
     }
-
-    // Si no encontramos los datos, puede que el DNI no exista o no esté asegurado
-    if (html.includes('no se encontraron datos') || html.includes('No existe')) {
-      return { exito: false, fuente: 'EsSalud', mensaje: 'DNI no encontrado en registros de EsSalud (puede no estar asegurado o no existir)' };
-    }
-
-    return { exito: false, fuente: 'EsSalud', mensaje: 'Respuesta recibida pero no se pudo extraer el nombre. El DNI puede no estar asegurado en EsSalud.' };
+    return { exito: false, fuente: 'apisperu.com', mensaje: 'DNI no encontrado en RENIEC' };
   } catch (e: any) {
     if (e?.name === 'AbortError') {
-      return { exito: false, fuente: 'EsSalud', mensaje: 'Tiempo de espera agotado consultando EsSalud (8s). Intenta de nuevo.' };
+      return { exito: false, fuente: 'apisperu.com', mensaje: 'Tiempo de espera agotado (10s)' };
     }
-    return { exito: false, fuente: 'EsSalud', mensaje: `Error de conexión: ${e?.message || 'desconocido'}` };
+    return { exito: false, fuente: 'apisperu.com', mensaje: `Error: ${e?.message || 'desconocido'}` };
   }
 }
 
-function decodeHtmlEntities(s: string): string {
-  return s
-    .replace(/&aacute;/g, 'á').replace(/&eacute;/g, 'é').replace(/&iacute;/g, 'í')
-    .replace(/&oacute;/g, 'ó').replace(/&uacute;/g, 'ú')
-    .replace(/&Aacute;/g, 'Á').replace(/&Eacute;/g, 'É').replace(/&Iacute;/g, 'Í')
-    .replace(/&Oacute;/g, 'Ó').replace(/&Uacute;/g, 'Ú')
-    .replace(/&ntilde;/g, 'ñ').replace(/&Ntilde;/g, 'Ñ')
-    .replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ').trim();
+// Consulta vía apiperu.dev (requiere token)
+async function consultarApiPeruDev(dni: string, token: string): Promise<ResultadoConsultaDNI> {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    const res = await fetch(`https://apiperu.dev/api/dni/${dni}?api_token=${token}`, {
+      signal: controller.signal,
+      headers: { 'Accept': 'application/json' },
+    });
+    clearTimeout(timeout);
+    if (!res.ok) {
+      return { exito: false, fuente: 'apiperu.dev', mensaje: `Error HTTP ${res.status}` };
+    }
+    const data = await res.json();
+    if (data?.success && data?.data) {
+      return {
+        exito: true,
+        titular: {
+          nombres: data.data.nombres || '',
+          apellidoPaterno: data.data.apellido_paterno || '',
+          apellidoMaterno: data.data.apellido_materno || '',
+        },
+        fuente: 'apiperu.dev (RENIEC)',
+        mensaje: 'Titular encontrado vía RENIEC (apiperu.dev)',
+      };
+    }
+    return { exito: false, fuente: 'apiperu.dev', mensaje: 'DNI no encontrado' };
+  } catch (e: any) {
+    if (e?.name === 'AbortError') {
+      return { exito: false, fuente: 'apiperu.dev', mensaje: 'Tiempo de espera agotado (10s)' };
+    }
+    return { exito: false, fuente: 'apiperu.dev', mensaje: `Error: ${e?.message || 'desconocido'}` };
+  }
 }
+
+// Consulta local en la base de datos de trabajadores (para demostración sin internet)
+// Útil cuando no hay token configurado o el sandbox no tiene salida a internet
+async function consultarBaseLocal(dni: string): Promise<ResultadoConsultaDNI> {
+  try {
+    // Importación dinámica para evitar problemas de SSR
+    const { db } = await import('@/lib/db');
+    const t = await db.trabajador.findFirst({ where: { dni } });
+    if (t) {
+      return {
+        exito: true,
+        titular: {
+          nombres: t.nombres,
+          apellidoPaterno: t.apellidoPaterno,
+          apellidoMaterno: t.apellidoMaterno,
+        },
+        fuente: 'Base de datos local (trabajadores registrados)',
+        mensaje: 'DNI encontrado en base de datos local de trabajadores del sistema',
+      };
+    }
+    return {
+      exito: false,
+      fuente: 'Base de datos local',
+      mensaje: 'DNI no encontrado en base local. Para consulta RENIEC configura un token de apisperu.com (gratis, 1000 consultas/mes).',
+      requiereToken: true,
+    };
+  } catch (e: any) {
+    return {
+      exito: false,
+      fuente: 'Base de datos local',
+      mensaje: 'Error consultando base local. Para consulta RENIEC configura un token.',
+      requiereToken: true,
+    };
+  }
+}
+
+export async function consultarDNI(dni: string, tokenApisperu?: string, tokenApiPeruDev?: string): Promise<ResultadoConsultaDNI> {
+  // 1. Intentar con apisperu.com si hay token
+  if (tokenApisperu) {
+    const r = await consultarApisperu(dni, tokenApisperu);
+    if (r.exito) return r;
+  }
+  // 2. Intentar con apiperu.dev si hay token
+  if (tokenApiPeruDev) {
+    const r = await consultarApiPeruDev(dni, tokenApiPeruDev);
+    if (r.exito) return r;
+  }
+  // 3. Fallback: base de datos local de trabajadores
+  return await consultarBaseLocal(dni);
+}
+
+// Mantener compatibilidad con el nombre anterior
+export const consultarDNIEssalud = consultarDNI;

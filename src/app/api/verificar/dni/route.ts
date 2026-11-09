@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { validarFormatoDNI, consultarDNIEssalud } from '@/lib/validadores-pe';
+import { validarFormatoDNI, consultarDNI } from '@/lib/validadores-pe';
 
 export async function POST(req: NextRequest) {
-  const { dni } = await req.json();
+  const { dni, tokenApisperu, tokenApiPeruDev } = await req.json();
   if (!dni) return NextResponse.json({ error: 'DNI requerido' }, { status: 400 });
 
   // 1. Validación de formato
@@ -18,8 +18,8 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // 2. Consulta a EsSalud (backend, evita CORS)
-  const consulta = await consultarDNIEssalud(validacion.limpio);
+  // 2. Consulta con múltiples proveedores
+  const consulta = await consultarDNI(validacion.limpio, tokenApisperu, tokenApiPeruDev);
 
   return NextResponse.json({
     valido: true,
@@ -29,6 +29,7 @@ export async function POST(req: NextRequest) {
     consultado: consulta.exito,
     titular: consulta.titular,
     fuente: consulta.fuente,
+    requiereToken: consulta.requiereToken || false,
     observaciones: [consulta.mensaje],
   });
 }
