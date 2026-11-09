@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dashboard } from '@/components/planillero/dashboard';
@@ -13,8 +13,9 @@ import { NormasLaborales } from '@/components/planillero/normas-laborales';
 import { CalendarioTributario } from '@/components/planillero/calendario-tributario';
 import { BeneficiosSociales } from '@/components/planillero/beneficios-sociales';
 import { TRegistroPlame } from '@/components/planillero/tregistro-plame';
+import { Verificadores } from '@/components/planillero/verificadores';
 
-type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'beneficios' | 'tregistro' | 'normas' | 'calendario';
+type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores';
 
 const NAV: Array<{ id: Seccion; label: string; icon: any; group: string }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Principal' },
@@ -23,6 +24,7 @@ const NAV: Array<{ id: Seccion; label: string; icon: any; group: string }> = [
   { id: 'planillas', label: 'Planillas', icon: FileText, group: 'Gestión' },
   { id: 'calculadora', label: 'Calculadora', icon: Calculator, group: 'Herramientas' },
   { id: 'beneficios', label: 'Beneficios Sociales', icon: Gift, group: 'Herramientas' },
+  { id: 'verificadores', label: 'Verificadores DNI/Banco', icon: ShieldCheck, group: 'Herramientas' },
   { id: 'tregistro', label: 'T-REGISTRO / PLAME', icon: FileSpreadsheet, group: 'Herramientas' },
   { id: 'normas', label: 'Normas Laborales', icon: BookOpen, group: 'Referencia' },
   { id: 'calendario', label: 'Calendario Tributario', icon: Calendar, group: 'Referencia' },
@@ -142,6 +144,7 @@ export default function Home() {
             {seccion === 'planillas' && <PlanillasManager />}
             {seccion === 'calculadora' && <CalculadoraPlanilla />}
             {seccion === 'beneficios' && <BeneficiosSociales />}
+            {seccion === 'verificadores' && <Verificadores />}
             {seccion === 'tregistro' && <TRegistroPlame />}
             {seccion === 'normas' && <NormasLaborales />}
             {seccion === 'calendario' && <CalendarioTributario />}
