@@ -1,0 +1,150 @@
+// Agente Planillero Perú — Schema
+// Soporta 6 regímenes: 728 general, agrario, construcción civil, CAS, microempresa, jornal diario
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String?
+  password  String
+  role      String   @default("admin") // admin | contador
+  createdAt DateTime @default(now())
+}
+
+model Empresa {
+  id            String        @id @default(cuid())
+  ruc           String        @unique
+  razonSocial   String
+  nombreComercial String?
+  regimen       String        // general728 | agrario | construccion | cas | microempresa | jornal
+  direccion     String?
+  actividadEcon String?
+  telefono      String?
+  email         String?
+  representante String?
+  inicioOperaciones DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  trabajadores  Trabajador[]
+  planillas     Planilla[]
+}
+
+model Trabajador {
+  id              String        @id @default(cuid())
+  empresaId       String
+  empresa         Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  dni             String
+  nombres         String
+  apellidoPaterno String
+  apellidoMaterno String
+  fechaNacimiento DateTime?
+  sexo            String?       // M | F
+  direccion       String?
+  telefono        String?
+  email           String?
+  cargo           String?
+  area            String?
+  fechaIngreso    DateTime
+  fechaCese       DateTime?
+  tipoContrato    String        // indeterminado | plazo_fijo | obra | servicio | casual | prac_univ | prac_6to | cas | jornal
+  regimenPension  String        // onp | afp | ninguno
+  afp             String?       // Integra | Habitat | Prima | Profuturo
+  cuspp           String?
+  bancoSueldo     String?
+  ctaBancaria     String?
+  situacion       String        @default("activo") // activo | cesado | suspendido
+  hijos           Int           @default(0)
+  asignacionFamiliar Boolean     @default(false)
+  horasSemanales  Int           @default(48)
+  remuneracion    Float         // remuneración base mensual (o diaria si jornal)
+  tipoRemuneracion String       @default("mensual") // mensual | diario | quincenal
+  esDiscapacitado Boolean       @default(false)
+  sindicalizado   Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+  detallesPlanilla DetallePlanilla[]
+}
+
+model Planilla {
+  id            String           @id @default(cuid())
+  empresaId     String
+  empresa       Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
+  periodo       String           // YYYY-MM
+  regimen       String
+  fechaGenerada DateTime         @default(now())
+  estado        String           @default("borrador") // borrador | cerrada
+  observaciones String?
+  detalles      DetallePlanilla[]
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+
+  @@unique([empresaId, periodo])
+}
+
+model DetallePlanilla {
+  id                 String     @id @default(cuid())
+  planillaId         String
+  planilla           Planilla   @relation(fields: [planillaId], references: [id], onDelete: Cascade)
+  trabajadorId       String
+  trabajador         Trabajador @relation(fields: [trabajadorId], references: [id], onDelete: Cascade)
+  diasLaborados      Int        @default(30)
+  horasNormales      Float      @default(0)
+  horasExtras25      Float      @default(0)
+  horasExtras35      Float      @default(0)
+  horasExtras100     Float      @default(0)
+  // Haberes
+  remuneracionBasica Float      @default(0)
+  asignacionFamiliar Float      @default(0)
+  horasExtrasMonto   Float      @default(0)
+  bonificaciones     Float      @default(0)
+  gratificaciones    Float      @default(0)
+  otrosHaberes       Float      @default(0)
+  totalIngresos      Float      @default(0)
+  // Descuentos
+  onp                Float      @default(0)
+  afpAporte          Float      @default(0)
+  afpPrima           Float      @default(0)
+  afpComision        Float      @default(0)
+  afpSeguro          Float      @default(0)
+  retencion5ta       Float      @default(0)
+  otrosDescuentos    Float      @default(0)
+  totalDescuentos    Float      @default(0)
+  // Aportaciones empleador
+  essalud            Float      @default(0)
+  essaludVida        Float      @default(0)
+  senati             Float      @default(0)
+  // Neto
+  netoPagar          Float      @default(0)
+  createdAt          DateTime   @default(now())
+}
+
+model NormaLaboral {
+  id          String   @id @default(cuid())
+  regimen     String
+  categoria   String   // marco_legal | jornada | descansos | remuneracion | sobretiempos | beneficios | cese | aportaciones
+  titulo      String
+  contenido   String
+  baseLegal   String
+  ejemplo     String?
+  orden       Int      @default(0)
+  createdAt   DateTime @default(now())
+}
+
+model EventoCalendario {
+  id          String    @id @default(cuid())
+  titulo      String
+  descripcion String?
+  fecha       DateTime
+  tipo        String    // pdt601 | tregistro | plame | cts | gratificacion | utilidades | general
+  recurrente  String?   // mensual | trimestral | semestral | anual
+  empresaId   String?
+  createdAt   DateTime  @default(now())
+}
