@@ -414,6 +414,73 @@ async function main() {
   console.log('Trabajadores:', await db.trabajador.count());
   console.log('Normas laborales:', await db.normaLaboral.count());
   console.log('Eventos calendario:', await db.eventoCalendario.count());
+
+  // ============ GENERAR PLANILLAS AUTOMÁTICAMENTE ============
+  // Genera planilla de octubre 2026 para cada empresa con sus trabajadores activos
+  console.log('Generando planillas automáticas...');
+  const { calcularPlanilla } = await import('../src/lib/payroll-engine');
+  const periodo = '2026-10';
+  const empresasDB = await db.empresa.findMany();
+  for (const emp of empresasDB) {
+    const trabajadores = await db.trabajador.findMany({
+      where: { empresaId: emp.id, situacion: 'activo' },
+    });
+    if (trabajadores.length === 0) continue;
+
+    const planilla = await db.planilla.create({
+      data: {
+        empresaId: emp.id,
+        periodo,
+        regimen: emp.regimen,
+        estado: 'cerrada',
+      },
+    });
+
+    for (const t of trabajadores) {
+      const input = {
+        regimen: emp.regimen,
+        remuneracionMensual: t.tipoRemuneracion === 'diario' ? t.remuneracion * 30 : t.remuneracion,
+        diasLaborados: 30,
+        horasExtras25: 0,
+        horasExtras35: 0,
+        horasExtras100: 0,
+        horasNormalesMes: t.horasSemanales * 4.333,
+        sistemaPension: t.regimenPension,
+        afp: t.afp || undefined,
+        tieneAsignacionFamiliar: t.asignacionFamiliar,
+        otrosHaberes: 0,
+        otrosDescuentos: 0,
+        esIndustrial: emp.actividadEcon?.toLowerCase().includes('fabric') || false,
+      };
+      const calc = calcularPlanilla(input as any);
+      await db.detallePlanilla.create({
+        data: {
+          planillaId: planilla.id,
+          trabajadorId: t.id,
+          diasLaborados: 30,
+          horasNormales: t.horasSemanales * 4.333,
+          remuneracionBasica: calc.remuneracionBasica,
+          asignacionFamiliar: calc.asignacionFamiliar,
+          horasExtrasMonto: calc.horasExtrasMonto,
+          bonificaciones: calc.bonificaciones,
+          totalIngresos: calc.totalIngresos,
+          onp: calc.onp,
+          afpAporte: calc.afpAporte,
+          afpPrima: calc.afpPrima,
+          afpComision: calc.afpComision,
+          retencion5ta: calc.retencion5ta,
+          otrosDescuentos: calc.otrosDescuentos,
+          totalDescuentos: calc.totalDescuentos,
+          essalud: calc.essalud,
+          essaludVida: calc.essaludVida,
+          senati: calc.senati,
+          netoPagar: calc.netoPagar,
+        },
+      });
+    }
+  }
+  console.log('Planillas generadas:', await db.planilla.count());
+  console.log('Detalles de planilla:', await db.detallePlanilla.count());
 }
 
 main()

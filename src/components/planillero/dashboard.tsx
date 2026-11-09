@@ -28,13 +28,22 @@ export function Dashboard() {
 
   if (!data) return <div className="text-center py-12 text-muted-foreground">Cargando dashboard...</div>;
 
+  const REGIMEN_LABELS_CORTOS: Record<string, string> = {
+    general728: 'General',
+    agrario: 'Agrario',
+    construccion: 'Constr. Civil',
+    cas: 'CAS',
+    microempresa: 'Microempresa',
+    jornal: 'Jornal',
+  };
+
   const empresasData = data.empresasPorRegimen.map(e => ({
-    name: REGIMENES_INFO[e.regimen as keyof typeof REGIMENES_INFO]?.label.split(' (')[0] || e.regimen,
+    name: REGIMEN_LABELS_CORTOS[e.regimen] || e.regimen,
     value: e._count,
   }));
 
   const trabajadoresData = Object.entries(data.trabPorRegimen).map(([r, count]) => ({
-    regimen: REGIMENES_INFO[r as keyof typeof REGIMENES_INFO]?.label.split(' (')[0] || r,
+    regimen: REGIMEN_LABELS_CORTOS[r] || r,
     trabajadores: count,
   }));
 
@@ -158,13 +167,13 @@ export function Dashboard() {
             <CardDescription>Distribución de la masa laboral</CardDescription>
           </CardHeader>
           <CardContent>
-            <ResponsiveContainer width="100%" height={250}>
-              <BarChart data={trabajadoresData} layout="vertical" margin={{ left: 30 }}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis type="number" />
-                <YAxis type="category" dataKey="regimen" width={100} tick={{ fontSize: 11 }} />
-                <Tooltip />
-                <Bar dataKey="trabajadores" fill="#0a7d28" radius={[0, 4, 4, 0]} />
+            <ResponsiveContainer width="100%" height={280}>
+              <BarChart data={trabajadoresData} layout="vertical" margin={{ left: 20, right: 30, top: 10, bottom: 10 }}>
+                <CartesianGrid strokeDasharray="3 3" horizontal={false} />
+                <XAxis type="number" allowDecimals={false} tick={{ fontSize: 11 }} />
+                <YAxis type="category" dataKey="regimen" width={140} tick={{ fontSize: 11 }} interval={0} />
+                <Tooltip cursor={{ fill: 'rgba(0,0,0,0.05)' }} />
+                <Bar dataKey="trabajadores" fill="#0a7d28" radius={[0, 4, 4, 0]} label={{ position: 'right', fontSize: 11, fill: '#666' }} />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
