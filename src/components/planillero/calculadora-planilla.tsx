@@ -156,7 +156,7 @@ export function CalculadoraPlanilla() {
                       <SelectItem value="Integra">Integra (1.55%)</SelectItem>
                       <SelectItem value="Habitat">Habitat (1.47%)</SelectItem>
                       <SelectItem value="Prima">Prima (1.60%)</SelectItem>
-                      <SelectItem value="Profuturo">Profuturo (1.60%)</SelectItem>
+                      <SelectItem value="Profuturo">Profuturo (1.69%)</SelectItem>
                     </SelectContent>
                   </Select>
                 </div>
@@ -247,7 +247,7 @@ export function CalculadoraPlanilla() {
                   {resultado.afpTotal > 0 && (
                     <>
                       <Row label="AFP Aporte (10%)" value={fmt(resultado.afpAporte)} />
-                      <Row label="AFP Prima (1.77%)" value={fmt(resultado.afpPrima)} />
+                      <Row label="AFP Prima (1.37%)" value={fmt(resultado.afpPrima)} />
                       <Row label="AFP Comisión" value={fmt(resultado.afpComision)} />
                     </>
                   )}

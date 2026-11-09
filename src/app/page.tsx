@@ -67,7 +67,7 @@ export default function Home() {
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="hidden sm:inline-flex text-xs">2025</Badge>
+          <Badge variant="outline" className="hidden sm:inline-flex text-xs">2026</Badge>
         </div>
       </header>
 
@@ -113,11 +113,13 @@ export default function Home() {
             ))}
           </nav>
           <div className="p-3 mt-4 border-t text-xs text-muted-foreground space-y-1">
-            <div className="font-semibold">Tasas vigentes 2025</div>
-            <div>RMV: S/ 1,025.00</div>
-            <div>UIT: S/ 5,150.00</div>
-            <div>ONP: 13% · AFP: ~12.5%</div>
+            <div className="font-semibold">Tasas vigentes 2026</div>
+            <div>RMV: S/ 1,230.00 (oct 26)</div>
+            <div>UIT: S/ 5,500.00 (DS 301-2025-EF)</div>
+            <div>ONP: 13% · AFP: 12.84%-13.06%</div>
+            <div>AFP Prima: 1.37% (Ley 32123)</div>
             <div>EsSalud: 9% (4% agrario)</div>
+            <div>Rem. máx. asegurable: S/ 12,732.70</div>
           </div>
         </aside>
 
@@ -155,7 +157,7 @@ export default function Home() {
       {/* Footer */}
       <footer className="border-t mt-auto">
         <div className="px-4 py-3 text-xs text-muted-foreground text-center">
-          Agente Planillero Perú · Sistema de gestión de planillas con 6 regímenes laborales · Datos basados en normativa SUNAT/MTPE 2025
+          Agente Planillero Perú · Sistema de gestión de planillas con 6 regímenes laborales · Datos basados en normativa SUNAT/MTPE vigente nov 2026 (RMV S/ 1,230 · UIT S/ 5,500)
         </div>
       </footer>
     </div>

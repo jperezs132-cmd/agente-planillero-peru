@@ -1,27 +1,32 @@
 // Motor de cálculo de planilla peruano
 // Soporta 6 regímenes: general728, agrario, construccion, cas, microempresa, jornal
-// Tasas vigentes 2024-2025: ONP 13%, AFP 10%+prima+comisión, Essalud 9% (4% agrario)
+// Tasas vigentes 2026 (UIT 5,500 - D.S. 301-2025-EF, RMV 1,230 desde 1 oct 2026)
+// AFP prima 1.37% (reducida por Ley 32123), comisiones SBS nov 2026
 
-export const TASAS_2025 = {
+export const TASAS_2026 = {
   ONP: 0.13,
   AFP_APORTACION: 0.10,
-  AFP_PRIMA: 0.0177,
+  AFP_PRIMA: 0.0137, // Reducida por Ley 32123 (antes 1.77%)
   AFP_COMISION: {
     Integra: 0.0155,
     Habitat: 0.0147,
     Prima: 0.0160,
-    Profuturo: 0.0160,
+    Profuturo: 0.0169, // Actualizada nov 2026 (antes 1.60%)
   },
   ESSALUD_GENERAL: 0.09,
   ESSALUD_AGRARIO: 0.04,
   ESSALUD_VIDA: 0.015,
   SENATI: 0.0075,
-  ASIGNACION_FAMILIAR_MENSUAL: 130.00, // 10% RMV (S/ 1,300 si hijo menor)
-  RMV: 1025.00,
-  UIT: 5150.00,
+  ASIGNACION_FAMILIAR_MENSUAL: 123.00, // 10% de RMV vigente (S/ 1,230)
+  RMV: 1230.00, // Vigente desde 1 oct 2026
+  UIT: 5500.00, // D.S. 301-2025-EF
+  REM_MAX_ASEGURABLE: 12732.70, // SBS nov 2026
   GRATIFICACION: 0.16666666666666666, // 1/6 de remuneración
   CTS_FACTOR: 0.16666666666666666 + 0.08333333333333333, // un sueldo + 1/6
 } as const;
+
+// Alias para compatibilidad con código existente
+export const TASAS_2025 = TASAS_2026;
 
 export type Regimen = 'general728' | 'agrario' | 'construccion' | 'cas' | 'microempresa' | 'jornal';
 export type SistemaPension = 'onp' | 'afp' | 'ninguno';
@@ -83,22 +88,22 @@ function valorHoraExtra(
 }
 
 // Cálculo de retención de 5ta categoría (Régimen SUNAT)
-// Fórmula: retención = ((renta_neta_proyectada_anual - deducciones) * 8%) / 12
-// Simplificación: tasa efectiva sobre remuneración bruta con proyección anual
+// Fórmula: retención = ((renta_neta_proyectada_anual - 7 UIT) * escala) / 12
+// Deducción 7 UIT = S/ 38,500 (UIT 2026 = S/ 5,500)
 function calcularRetencion5ta(
   remuneracionBruta: number,
   ingresoProyectadoAnual: number
 ): number {
-  // UIT 2025: S/ 5,150 → 7 UIT exoneradas = S/ 36,050
-  const uit = TASAS_2025.UIT;
-  const deduccion7UIT = uit * 7;
+  // UIT 2026: S/ 5,500 → 7 UIT exoneradas = S/ 38,500
+  const uit = TASAS_2026.UIT;
+  const deduccion7UIT = uit * 7; // S/ 38,500
   const rentaNeta = Math.max(0, ingresoProyectadoAnual - deduccion7UIT);
-  // Escala progresiva 2025 (RS 105-2024-EF):
+  // Escala progresiva vigente (Art. 53 LIR, RS SUNAT):
   // Hasta 5 UIT: 8%
-  // 5-20 UIT: 14% + 0.30 UIT
-  // 20-35 UIT: 17% + 0.90 UIT
-  // 35-45 UIT: 20% + 1.95 UIT
-  // >45 UIT: 30% + 6.45 UIT
+  // 5-20 UIT: 14% - 0.30 UIT
+  // 20-35 UIT: 17% - 0.90 UIT
+  // 35-45 UIT: 20% - 1.95 UIT
+  // >45 UIT: 30% - 6.45 UIT
   let impuestoAnual = 0;
   if (rentaNeta <= 0) {
     impuestoAnual = 0;
@@ -115,7 +120,8 @@ function calcularRetencion5ta(
   }
   const retencionMensual = Math.max(0, impuestoAnual / 12);
   // Si la remuneración bruta es baja, no aplica retención
-  if (remuneracionBruta < 2500) return 0;
+  // 7 UIT / 12 meses ≈ S/ 3,208 mensual (umbral aprox)
+  if (remuneracionBruta < 3208) return 0;
   return Math.round(retencionMensual * 100) / 100;
 }
 

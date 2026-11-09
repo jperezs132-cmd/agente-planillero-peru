@@ -77,9 +77,9 @@ export function TRegistroPlame() {
       const base = t.remuneracion;
       const onp = t.regimenPension === 'onp' ? base * 0.13 : 0;
       const afpAport = t.regimenPension === 'afp' ? base * 0.10 : 0;
-      const afpPrima = t.regimenPension === 'afp' ? base * 0.0177 : 0;
+      const afpPrima = t.regimenPension === 'afp' ? base * 0.0137 : 0; // Prima 2026 (Ley 32123)
       const afpCom = t.regimenPension === 'afp' && t.afp ?
-        base * (t.afp === 'Habitat' ? 0.0147 : t.afp === 'Integra' ? 0.0155 : 0.0160) : 0;
+        base * (t.afp === 'Habitat' ? 0.0147 : t.afp === 'Integra' ? 0.0155 : t.afp === 'Profuturo' ? 0.0169 : 0.0160) : 0;
       const neto = base - onp - afpAport - afpPrima - afpCom;
       return [
         i + 1, t.dni, `${t.apellidoPaterno} ${t.apellidoMaterno} ${t.nombres}`,
