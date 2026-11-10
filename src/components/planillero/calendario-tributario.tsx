@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { obtenerFeriado, esDomingo, TODOS_FERIADOS, type Feriado } from '@/lib/feriados-pe';
 
 interface Evento {
   id: string;
@@ -156,6 +157,8 @@ export function CalendarioTributario() {
 
   // Eventos del día seleccionado
   const eventosDiaSeleccionado = diaSeleccionado ? (eventosPorDia[fechaKey(diaSeleccionado)] || []) : [];
+  const feriadoDiaSeleccionado = diaSeleccionado ? obtenerFeriado(diaSeleccionado) : null;
+  const esDomingoSeleccionado = diaSeleccionado ? esDomingo(diaSeleccionado) : false;
 
   // Próximos eventos (lista lateral) - ordenados por fecha, solo futuros
   const proximosEventos = useMemo(() => {
@@ -208,7 +211,56 @@ export function CalendarioTributario() {
             <span className="text-muted-foreground">{label}</span>
           </div>
         ))}
+        <div className="flex items-center gap-1.5 ml-2 pl-2 border-l">
+          <div className="h-3 w-3 rounded-sm bg-red-100 border border-red-300" />
+          <span className="text-muted-foreground">Feriado nacional ★</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-sm bg-orange-100 border border-orange-200" />
+          <span className="text-muted-foreground">Domingo (no laborable)</span>
+        </div>
       </div>
+
+      {/* Feriados del mes visible */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-sm">Feriados nacionales — {MESES[mesActual.getMonth()]} {mesActual.getFullYear()}</CardTitle>
+          <CardDescription>Días no laborables oficiales del Perú (Ley 29023)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {(() => {
+            const feriadosMes = TODOS_FERIADOS.filter(f => {
+              const [y, m] = f.fecha.split('-').map(Number);
+              return y === mesActual.getFullYear() && (m - 1) === mesActual.getMonth();
+            });
+            if (feriadosMes.length === 0) {
+              return <p className="text-xs text-muted-foreground">No hay feriados nacionales este mes.</p>;
+            }
+            return (
+              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                {feriadosMes.map(f => {
+                  const d = new Date(f.fecha);
+                  const fechaFmt = d.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric' });
+                  return (
+                    <button
+                      key={f.fecha}
+                      onClick={() => {
+                        setDiaSeleccionado(d);
+                        setMesActual(new Date(d.getFullYear(), d.getMonth(), 1));
+                      }}
+                      className="text-left rounded-md border border-red-200 bg-red-50/50 hover:bg-red-50 p-2 transition-colors"
+                    >
+                      <div className="text-[10px] text-red-700 capitalize">{fechaFmt}</div>
+                      <div className="text-xs font-semibold text-red-800">{f.nombre}</div>
+                      <div className="text-[10px] text-muted-foreground mt-0.5">{f.tipo}</div>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
+        </CardContent>
+      </Card>
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Calendario mensual */}
@@ -254,29 +306,56 @@ export function CalendarioTributario() {
                     const key = fechaKey(celda.fecha);
                     const eventosDia = eventosPorDia[key] || [];
                     const esHoyBool = esHoy(celda.fecha);
+                    const feriado = obtenerFeriado(celda.fecha);
+                    const domingo = esDomingo(celda.fecha);
                     const esSeleccionado = diaSeleccionado &&
                       celda.fecha.getDate() === diaSeleccionado.getDate() &&
                       celda.fecha.getMonth() === diaSeleccionado.getMonth() &&
                       celda.fecha.getFullYear() === diaSeleccionado.getFullYear();
 
+                    // Clases según tipo de día
+                    let celdaClass = 'border-border hover:border-primary/40 hover:bg-muted/30';
+                    if (feriado) {
+                      celdaClass = 'border-red-300 bg-red-50/60 hover:bg-red-50';
+                    } else if (domingo) {
+                      celdaClass = 'border-orange-200 bg-orange-50/40 hover:bg-orange-50';
+                    }
+                    if (esSeleccionado) {
+                      celdaClass = feriado
+                        ? 'border-primary bg-primary/10 ring-1 ring-primary'
+                        : 'border-primary bg-primary/5 ring-1 ring-primary';
+                    }
+
+                    let numeroClass = 'text-muted-foreground';
+                    if (esHoyBool) numeroClass = 'text-primary font-bold';
+                    else if (feriado) numeroClass = 'text-red-700 font-semibold';
+                    else if (domingo) numeroClass = 'text-orange-700';
+
                     return (
                       <button
                         key={i}
                         onClick={() => setDiaSeleccionado(celda.fecha)}
+                        title={feriado ? `Feriado: ${feriado.nombre}` : domingo ? 'Domingo (no laborable)' : undefined}
                         className={`
                           min-h-[80px] rounded-md border p-1.5 text-left transition-colors
-                          ${esSeleccionado ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40 hover:bg-muted/30'}
-                          ${esHoyBool ? 'ring-2 ring-primary ring-offset-1' : ''}
+                          ${celdaClass}
+                          ${esHoyBool && !esSeleccionado ? 'ring-2 ring-primary ring-offset-1' : ''}
                         `}
                       >
-                        <div className={`
-                          text-xs font-medium mb-1
-                          ${esHoyBool ? 'text-primary font-bold' : 'text-muted-foreground'}
-                        `}>
+                        <div className={`text-xs font-medium mb-1 ${numeroClass}`}>
                           {celda.fecha.getDate()}
+                          {feriado && <span className="ml-1 text-[9px]">★</span>}
                         </div>
                         <div className="space-y-0.5">
-                          {eventosDia.slice(0, 3).map(ev => (
+                          {feriado && (
+                            <div
+                              className="text-[9px] leading-tight px-1 py-0.5 rounded bg-red-600 text-white truncate font-medium"
+                              title={`Feriado: ${feriado.nombre}`}
+                            >
+                              {feriado.nombre.length > 18 ? feriado.nombre.substring(0, 18) + '…' : feriado.nombre}
+                            </div>
+                          )}
+                          {eventosDia.slice(0, feriado ? 2 : 3).map(ev => (
                             <div
                               key={ev.id}
                               className={`text-[10px] leading-tight px-1 py-0.5 rounded text-white truncate ${TIPO_COLOR[ev.tipo] || 'bg-gray-500'}`}
@@ -285,9 +364,9 @@ export function CalendarioTributario() {
                               {TIPO_LABEL[ev.tipo] || ev.tipo}
                             </div>
                           ))}
-                          {eventosDia.length > 3 && (
+                          {eventosDia.length > (feriado ? 2 : 3) && (
                             <div className="text-[10px] text-muted-foreground px-1">
-                              +{eventosDia.length - 3} más
+                              +{eventosDia.length - (feriado ? 2 : 3)} más
                             </div>
                           )}
                         </div>
@@ -305,21 +384,52 @@ export function CalendarioTributario() {
           {/* Eventos del día seleccionado */}
           <Card>
             <CardHeader className="pb-3">
-              <CardTitle className="text-sm">
+              <CardTitle className="text-sm capitalize">
                 {diaSeleccionado
                   ? diaSeleccionado.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' })
                   : 'Selecciona un día'}
               </CardTitle>
               <CardDescription>
-                {eventosDiaSeleccionado.length} evento(s) este día
+                {feriadoDiaSeleccionado ? 'Feriado nacional' :
+                  esDomingoSeleccionado ? 'Domingo (día no laborable)' :
+                  `${eventosDiaSeleccionado.length} evento(s) este día`}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {eventosDiaSeleccionado.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-6">
-                  No hay eventos este día.
+              {/* Feriado del día */}
+              {feriadoDiaSeleccionado && (
+                <div className="rounded-md border border-red-300 bg-red-50 p-3 mb-2">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Badge className="bg-red-600 text-white text-[10px]">FERIADO NACIONAL</Badge>
+                    <Badge variant="outline" className="text-[10px]">{feriadoDiaSeleccionado.tipo}</Badge>
+                  </div>
+                  <div className="font-semibold text-sm text-red-800">{feriadoDiaSeleccionado.nombre}</div>
+                  <div className="text-[10px] text-red-700 mt-1">Descanso remunerado obligatorio · {feriadoDiaSeleccionado.baseLegal}</div>
+                  <div className="text-[10px] text-red-700 mt-1">
+                    💡 Trabajar este día: recargo del <strong>100%</strong> (pago doble)
+                  </div>
+                </div>
+              )}
+
+              {/* Aviso domingo */}
+              {esDomingoSeleccionado && !feriadoDiaSeleccionado && (
+                <div className="rounded-md border border-orange-200 bg-orange-50 p-3 mb-2">
+                  <div className="flex items-center gap-1.5">
+                    <Badge className="bg-orange-500 text-white text-[10px]">DOMINGO</Badge>
+                  </div>
+                  <div className="font-semibold text-sm text-orange-800 mt-1">Descanso semanal obligatorio</div>
+                  <div className="text-[10px] text-orange-700 mt-1">
+                    💡 Trabajar este día: recargo del <strong>100%</strong> (pago doble) o compensación con otro día
+                  </div>
+                </div>
+              )}
+
+              {/* Eventos del día */}
+              {eventosDiaSeleccionado.length === 0 && !feriadoDiaSeleccionado && !esDomingoSeleccionado ? (
+                <p className="text-xs text-muted-foreground text-center py-4">
+                  Día laborable sin eventos.
                 </p>
-              ) : (
+              ) : eventosDiaSeleccionado.length > 0 ? (
                 <div className="space-y-2">
                   {eventosDiaSeleccionado.map(ev => (
                     <div key={ev.id} className="rounded-md border p-2 text-xs">
@@ -333,7 +443,7 @@ export function CalendarioTributario() {
                     </div>
                   ))}
                 </div>
-              )}
+              ) : null}
             </CardContent>
           </Card>
 
