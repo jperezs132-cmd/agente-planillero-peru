@@ -1,9 +1,17 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useEffect, useState, useMemo } from 'react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Calendar, Clock, AlertCircle } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Calendar, ChevronLeft, ChevronRight, AlertCircle, Clock, Plus } from 'lucide-react';
+import { toast } from 'sonner';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 
 interface Evento {
   id: string;
@@ -15,6 +23,15 @@ interface Evento {
 }
 
 const TIPO_COLOR: Record<string, string> = {
+  pdt601: 'bg-red-500',
+  plame: 'bg-blue-500',
+  cts: 'bg-emerald-500',
+  gratificacion: 'bg-amber-500',
+  utilidades: 'bg-purple-500',
+  general: 'bg-gray-500',
+};
+
+const TIPO_BADGE: Record<string, string> = {
   pdt601: 'bg-red-100 text-red-800 border-red-200',
   plame: 'bg-blue-100 text-blue-800 border-blue-200',
   cts: 'bg-emerald-100 text-emerald-800 border-emerald-200',
@@ -32,16 +49,90 @@ const TIPO_LABEL: Record<string, string> = {
   general: 'General',
 };
 
+const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+
 export function CalendarioTributario() {
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [loading, setLoading] = useState(true);
+  const [mesActual, setMesActual] = useState(new Date());
+  const [diaSeleccionado, setDiaSeleccionado] = useState<Date | null>(null);
+  const [dialogNuevo, setDialogNuevo] = useState(false);
+  const [nuevoEvento, setNuevoEvento] = useState({
+    titulo: '',
+    descripcion: '',
+    fecha: '',
+    tipo: 'general',
+  });
 
   useEffect(() => {
-    fetch('/api/calendario').then(r => r.json()).then(data => {
-      setEventos(data);
-      setLoading(false);
-    });
+    let cancelled = false;
+    fetch('/api/calendario')
+      .then(r => r.json())
+      .then(data => {
+        if (!cancelled) {
+          setEventos(data);
+          setLoading(false);
+        }
+      })
+      .catch(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, []);
+
+  // Recargar después de crear evento
+  async function recargar() {
+    const res = await fetch('/api/calendario');
+    const data = await res.json();
+    setEventos(data);
+  }
+
+  // Genera la cuadrícula del mes (6 semanas x 7 días)
+  const diasDelMes = useMemo(() => {
+    const anio = mesActual.getFullYear();
+    const mes = mesActual.getMonth();
+    const primerDia = new Date(anio, mes, 1);
+    const ultimoDia = new Date(anio, mes + 1, 0);
+
+    // Ajustar para que la semana empiece en lunes (0=lunes en nuestro esquema)
+    const diaSemanaPrimer = (primerDia.getDay() + 6) % 7; // 0=Lun, 6=Dom
+    const diasEnMes = ultimoDia.getDate();
+
+    const celdas: Array<{ fecha: Date | null; esOtroMes: boolean }> = [];
+    // Días vacíos antes del primer día del mes
+    for (let i = 0; i < diaSemanaPrimer; i++) {
+      celdas.push({ fecha: null, esOtroMes: true });
+    }
+    // Días del mes
+    for (let d = 1; d <= diasEnMes; d++) {
+      celdas.push({ fecha: new Date(anio, mes, d), esOtroMes: false });
+    }
+    // Completar hasta 42 celdas (6 semanas)
+    while (celdas.length < 42) {
+      celdas.push({ fecha: null, esOtroMes: true });
+    }
+    return celdas;
+  }, [mesActual]);
+
+  // Indexar eventos por fecha (YYYY-MM-DD)
+  const eventosPorDia = useMemo(() => {
+    const map: Record<string, Evento[]> = {};
+    for (const ev of eventos) {
+      const d = new Date(ev.fecha);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      if (!map[key]) map[key] = [];
+      map[key].push(ev);
+    }
+    return map;
+  }, [eventos]);
+
+  function fechaKey(d: Date): string {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  function esHoy(d: Date): boolean {
+    const hoy = new Date();
+    return d.getDate() === hoy.getDate() && d.getMonth() === hoy.getMonth() && d.getFullYear() === hoy.getFullYear();
+  }
 
   function diasRestantes(fecha: string): { dias: number; vencido: boolean; proximo: boolean } {
     const hoy = new Date();
@@ -52,59 +143,262 @@ export function CalendarioTributario() {
     return { dias: diff, vencido: diff < 0, proximo: diff >= 0 && diff <= 7 };
   }
 
+  function mesAnterior() {
+    setMesActual(new Date(mesActual.getFullYear(), mesActual.getMonth() - 1, 1));
+  }
+  function mesSiguiente() {
+    setMesActual(new Date(mesActual.getFullYear(), mesActual.getMonth() + 1, 1));
+  }
+  function irHoy() {
+    setMesActual(new Date());
+    setDiaSeleccionado(new Date());
+  }
+
+  // Eventos del día seleccionado
+  const eventosDiaSeleccionado = diaSeleccionado ? (eventosPorDia[fechaKey(diaSeleccionado)] || []) : [];
+
+  // Próximos eventos (lista lateral) - ordenados por fecha, solo futuros
+  const proximosEventos = useMemo(() => {
+    const hoy = new Date();
+    hoy.setHours(0, 0, 0, 0);
+    return [...eventos]
+      .filter(e => new Date(e.fecha) >= hoy)
+      .sort((a, b) => new Date(a.fecha).getTime() - new Date(b.fecha).getTime())
+      .slice(0, 8);
+  }, [eventos]);
+
+  async function crearEvento() {
+    if (!nuevoEvento.titulo || !nuevoEvento.fecha) {
+      toast.error('Título y fecha son obligatorios');
+      return;
+    }
+    try {
+      const res = await fetch('/api/calendario', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(nuevoEvento),
+      });
+      if (!res.ok) throw new Error();
+      toast.success('Evento creado');
+      setDialogNuevo(false);
+      setNuevoEvento({ titulo: '', descripcion: '', fecha: '', tipo: 'general' });
+      recargar();
+    } catch {
+      toast.error('Error al crear evento');
+    }
+  }
+
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-2xl font-bold">Calendario Tributario</h2>
-        <p className="text-sm text-muted-foreground">Próximas obligaciones tributarias y laborales (3 meses)</p>
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h2 className="text-2xl font-bold">Calendario Tributario</h2>
+          <p className="text-sm text-muted-foreground">Obligaciones tributarias y laborales — vista mensual</p>
+        </div>
+        <Button onClick={() => setDialogNuevo(true)} variant="outline">
+          <Plus className="mr-2 h-4 w-4" /> Nuevo Evento
+        </Button>
       </div>
 
-      {loading ? (
-        <div className="text-center py-8 text-muted-foreground">Cargando calendario...</div>
-      ) : (
-        <div className="space-y-3">
-          {eventos.map(ev => {
-            const { dias, vencido, proximo } = diasRestantes(ev.fecha);
-            const fechaFmt = new Date(ev.fecha).toLocaleDateString('es-PE', { day: '2-digit', month: 'long', year: 'numeric', weekday: 'long' });
-            return (
-              <Card key={ev.id} className={proximo ? 'border-amber-300 bg-amber-50/40' : ''}>
-                <CardContent className="p-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <Badge className={`${TIPO_COLOR[ev.tipo]} text-xs`} variant="outline">
+      {/* Leyenda */}
+      <div className="flex flex-wrap gap-3 text-xs">
+        {Object.entries(TIPO_LABEL).map(([k, label]) => (
+          <div key={k} className="flex items-center gap-1.5">
+            <div className={`h-3 w-3 rounded-sm ${TIPO_COLOR[k]}`} />
+            <span className="text-muted-foreground">{label}</span>
+          </div>
+        ))}
+      </div>
+
+      <div className="grid gap-4 lg:grid-cols-3">
+        {/* Calendario mensual */}
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle className="text-base">
+                  {MESES[mesActual.getMonth()]} {mesActual.getFullYear()}
+                </CardTitle>
+                <CardDescription>{eventos.length} eventos en total</CardDescription>
+              </div>
+              <div className="flex items-center gap-1">
+                <Button variant="outline" size="sm" onClick={mesAnterior}>
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <Button variant="outline" size="sm" onClick={irHoy}>Hoy</Button>
+                <Button variant="outline" size="sm" onClick={mesSiguiente}>
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {loading ? (
+              <div className="text-center py-12 text-muted-foreground">Cargando calendario...</div>
+            ) : (
+              <div>
+                {/* Encabezado días */}
+                <div className="grid grid-cols-7 gap-1 mb-2">
+                  {DIAS_SEMANA.map(d => (
+                    <div key={d} className="text-center text-xs font-semibold text-muted-foreground py-2">
+                      {d}
+                    </div>
+                  ))}
+                </div>
+                {/* Cuadrícula de días */}
+                <div className="grid grid-cols-7 gap-1">
+                  {diasDelMes.map((celda, i) => {
+                    if (!celda.fecha) {
+                      return <div key={i} className="min-h-[80px] rounded-md bg-muted/20" />;
+                    }
+                    const key = fechaKey(celda.fecha);
+                    const eventosDia = eventosPorDia[key] || [];
+                    const esHoyBool = esHoy(celda.fecha);
+                    const esSeleccionado = diaSeleccionado &&
+                      celda.fecha.getDate() === diaSeleccionado.getDate() &&
+                      celda.fecha.getMonth() === diaSeleccionado.getMonth() &&
+                      celda.fecha.getFullYear() === diaSeleccionado.getFullYear();
+
+                    return (
+                      <button
+                        key={i}
+                        onClick={() => setDiaSeleccionado(celda.fecha)}
+                        className={`
+                          min-h-[80px] rounded-md border p-1.5 text-left transition-colors
+                          ${esSeleccionado ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/40 hover:bg-muted/30'}
+                          ${esHoyBool ? 'ring-2 ring-primary ring-offset-1' : ''}
+                        `}
+                      >
+                        <div className={`
+                          text-xs font-medium mb-1
+                          ${esHoyBool ? 'text-primary font-bold' : 'text-muted-foreground'}
+                        `}>
+                          {celda.fecha.getDate()}
+                        </div>
+                        <div className="space-y-0.5">
+                          {eventosDia.slice(0, 3).map(ev => (
+                            <div
+                              key={ev.id}
+                              className={`text-[10px] leading-tight px-1 py-0.5 rounded text-white truncate ${TIPO_COLOR[ev.tipo] || 'bg-gray-500'}`}
+                              title={ev.titulo}
+                            >
+                              {TIPO_LABEL[ev.tipo] || ev.tipo}
+                            </div>
+                          ))}
+                          {eventosDia.length > 3 && (
+                            <div className="text-[10px] text-muted-foreground px-1">
+                              +{eventosDia.length - 3} más
+                            </div>
+                          )}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Panel lateral: eventos del día seleccionado + próximos */}
+        <div className="space-y-4">
+          {/* Eventos del día seleccionado */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm">
+                {diaSeleccionado
+                  ? diaSeleccionado.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long' })
+                  : 'Selecciona un día'}
+              </CardTitle>
+              <CardDescription>
+                {eventosDiaSeleccionado.length} evento(s) este día
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {eventosDiaSeleccionado.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-6">
+                  No hay eventos este día.
+                </p>
+              ) : (
+                <div className="space-y-2">
+                  {eventosDiaSeleccionado.map(ev => (
+                    <div key={ev.id} className="rounded-md border p-2 text-xs">
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <Badge className={`${TIPO_BADGE[ev.tipo]} text-[10px]`} variant="outline">
                           {TIPO_LABEL[ev.tipo] || ev.tipo}
                         </Badge>
-                        {ev.recurrente && <Badge variant="ghost" className="text-xs">↻ {ev.recurrente}</Badge>}
-                        {proximo && <Badge variant="destructive" className="text-xs">URGENTE</Badge>}
                       </div>
-                      <h3 className="font-semibold text-sm">{ev.titulo}</h3>
-                      <p className="text-xs text-muted-foreground mt-1">{ev.descripcion}</p>
-                      <div className="flex items-center gap-1 mt-2 text-xs text-muted-foreground">
-                        <Calendar className="h-3 w-3" />
-                        {fechaFmt}
-                      </div>
+                      <div className="font-medium">{ev.titulo}</div>
+                      {ev.descripcion && <div className="text-muted-foreground mt-1">{ev.descripcion}</div>}
                     </div>
-                    <div className="text-right shrink-0">
-                      {vencido ? (
-                        <Badge variant="secondary" className="text-xs">Vencido</Badge>
-                      ) : dias === 0 ? (
-                        <Badge variant="destructive" className="text-xs">HOY</Badge>
-                      ) : (
-                        <div className={`text-lg font-bold ${proximo ? 'text-amber-700' : 'text-foreground'}`}>
-                          {dias}
-                          <div className="text-xs font-normal text-muted-foreground">días</div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
+          {/* Próximos eventos */}
+          <Card>
+            <CardHeader className="pb-3">
+              <CardTitle className="text-sm flex items-center gap-2">
+                <Clock className="h-4 w-4" /> Próximos vencimientos
+              </CardTitle>
+              <CardDescription>Siguientes 8 eventos</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {proximosEventos.length === 0 ? (
+                <p className="text-xs text-muted-foreground text-center py-4">
+                  No hay próximos eventos.
+                </p>
+              ) : (
+                <ScrollArea className="h-[280px]">
+                  <div className="space-y-2">
+                    {proximosEventos.map(ev => {
+                      const { dias, proximo } = diasRestantes(ev.fecha);
+                      return (
+                        <button
+                          key={ev.id}
+                          onClick={() => {
+                            setMesActual(new Date(ev.fecha));
+                            setDiaSeleccionado(new Date(ev.fecha));
+                          }}
+                          className={`w-full text-left rounded-md border p-2 hover:bg-muted/30 transition-colors ${proximo ? 'border-amber-300 bg-amber-50/40' : ''}`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-1 mb-0.5">
+                                <Badge className={`${TIPO_BADGE[ev.tipo]} text-[10px]`} variant="outline">
+                                  {TIPO_LABEL[ev.tipo]}
+                                </Badge>
+                                {proximo && <Badge variant="destructive" className="text-[10px]">URGENTE</Badge>}
+                              </div>
+                              <div className="text-xs font-medium truncate">{ev.titulo}</div>
+                              <div className="text-[10px] text-muted-foreground mt-0.5">
+                                {new Date(ev.fecha).toLocaleDateString('es-PE', { day: '2-digit', month: 'short' })}
+                              </div>
+                            </div>
+                            <div className="text-right shrink-0">
+                              {dias === 0 ? (
+                                <Badge variant="destructive" className="text-[10px]">HOY</Badge>
+                              ) : (
+                                <div className={`text-sm font-bold ${proximo ? 'text-amber-700' : ''}`}>
+                                  {dias}<span className="text-[10px] font-normal text-muted-foreground">d</span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      {/* Aviso cronograma SUNAT */}
       <Card>
         <CardContent className="p-4 bg-muted/30">
           <div className="flex gap-3 text-xs">
@@ -115,6 +409,63 @@ export function CalendarioTributario() {
           </div>
         </CardContent>
       </Card>
+
+      {/* Dialog nuevo evento */}
+      <Dialog open={dialogNuevo} onOpenChange={setDialogNuevo}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Nuevo Evento</DialogTitle>
+            <DialogDescription>Agrega un evento personalizado al calendario tributario</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="space-y-2">
+              <Label>Título *</Label>
+              <Input
+                value={nuevoEvento.titulo}
+                onChange={e => setNuevoEvento({ ...nuevoEvento, titulo: e.target.value })}
+                placeholder="Ej: Pago de utilidades Empresa X"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Fecha *</Label>
+                <Input
+                  type="date"
+                  value={nuevoEvento.fecha}
+                  onChange={e => setNuevoEvento({ ...nuevoEvento, fecha: e.target.value })}
+                />
+              </div>
+              <div className="space-y-2">
+                <Label>Tipo</Label>
+                <Select value={nuevoEvento.tipo} onValueChange={(v) => setNuevoEvento({ ...nuevoEvento, tipo: v })}>
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="pdt601">PDT-601</SelectItem>
+                    <SelectItem value="plame">PLAME</SelectItem>
+                    <SelectItem value="cts">CTS</SelectItem>
+                    <SelectItem value="gratificacion">Gratificación</SelectItem>
+                    <SelectItem value="utilidades">Utilidades</SelectItem>
+                    <SelectItem value="general">General</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label>Descripción</Label>
+              <Textarea
+                value={nuevoEvento.descripcion}
+                onChange={e => setNuevoEvento({ ...nuevoEvento, descripcion: e.target.value })}
+                placeholder="Detalle del evento..."
+                rows={3}
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={() => setDialogNuevo(false)}>Cancelar</Button>
+            <Button onClick={crearEvento}>Crear Evento</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
