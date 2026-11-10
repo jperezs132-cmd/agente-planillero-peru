@@ -12,7 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
-import { obtenerFeriado, esDomingo, TODOS_FERIADOS, type Feriado } from '@/lib/feriados-pe';
+import { obtenerFeriado, esDomingo, TODOS_FERIADOS, feriadosDelMes, type Feriado } from '@/lib/feriados-pe';
 
 interface Evento {
   id: string;
@@ -50,7 +50,15 @@ const TIPO_LABEL: Record<string, string> = {
   general: 'General',
 };
 
-const DIAS_SEMANA = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+const DIAS_SEMANA = [
+  { label: 'Lun', color: 'bg-emerald-100 text-emerald-800' },
+  { label: 'Mar', color: 'bg-emerald-100 text-emerald-800' },
+  { label: 'Mié', color: 'bg-emerald-100 text-emerald-800' },
+  { label: 'Jue', color: 'bg-emerald-100 text-emerald-800' },
+  { label: 'Vie', color: 'bg-emerald-100 text-emerald-800' },
+  { label: 'Sáb', color: 'bg-amber-100 text-amber-800' },
+  { label: 'Dom', color: 'bg-orange-200 text-orange-900' },
+];
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 
 export function CalendarioTributario() {
@@ -204,21 +212,35 @@ export function CalendarioTributario() {
       </div>
 
       {/* Leyenda */}
-      <div className="flex flex-wrap gap-3 text-xs">
+      <div className="flex flex-wrap gap-3 text-xs items-center bg-gradient-to-r from-slate-50 to-slate-100 rounded-lg p-3 border border-slate-200">
+        <span className="font-bold text-slate-700 mr-2">Tipos de día:</span>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-sm bg-white border border-slate-300" />
+          <span className="text-muted-foreground">Laborable</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-sm bg-amber-100 border border-amber-300" />
+          <span className="text-muted-foreground">Sábado</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-sm bg-orange-200 border border-orange-400" />
+          <span className="text-muted-foreground">Domingo</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-sm bg-gradient-to-br from-red-100 to-rose-200 border border-red-400" />
+          <span className="text-muted-foreground">Feriado ★</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-full bg-emerald-600" />
+          <span className="text-muted-foreground">Hoy</span>
+        </div>
+        <span className="font-bold text-slate-700 ml-2 mr-2 border-l pl-3">Eventos:</span>
         {Object.entries(TIPO_LABEL).map(([k, label]) => (
           <div key={k} className="flex items-center gap-1.5">
             <div className={`h-3 w-3 rounded-sm ${TIPO_COLOR[k]}`} />
             <span className="text-muted-foreground">{label}</span>
           </div>
         ))}
-        <div className="flex items-center gap-1.5 ml-2 pl-2 border-l">
-          <div className="h-3 w-3 rounded-sm bg-red-100 border border-red-300" />
-          <span className="text-muted-foreground">Feriado nacional ★</span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <div className="h-3 w-3 rounded-sm bg-orange-100 border border-orange-200" />
-          <span className="text-muted-foreground">Domingo (no laborable)</span>
-        </div>
       </div>
 
       {/* Feriados del mes visible */}
@@ -264,21 +286,26 @@ export function CalendarioTributario() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Calendario mensual */}
-        <Card className="lg:col-span-2">
-          <CardHeader>
+        <Card className="lg:col-span-2 overflow-hidden">
+          <CardHeader className="bg-gradient-to-r from-emerald-700 to-teal-700 text-white">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-base">
+                <CardTitle className="text-xl text-white flex items-center gap-2">
+                  <Calendar className="h-5 w-5" />
                   {MESES[mesActual.getMonth()]} {mesActual.getFullYear()}
                 </CardTitle>
-                <CardDescription>{eventos.length} eventos en total</CardDescription>
+                <CardDescription className="text-emerald-100">
+                  {eventos.length} eventos registrados · {feriadosDelMes(mesActual.getFullYear(), mesActual.getMonth()).length} feriado(s) este mes
+                </CardDescription>
               </div>
               <div className="flex items-center gap-1">
-                <Button variant="outline" size="sm" onClick={mesAnterior}>
+                <Button variant="secondary" size="sm" onClick={mesAnterior} className="bg-white/20 hover:bg-white/30 text-white border-0">
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <Button variant="outline" size="sm" onClick={irHoy}>Hoy</Button>
-                <Button variant="outline" size="sm" onClick={mesSiguiente}>
+                <Button variant="secondary" size="sm" onClick={irHoy} className="bg-white text-emerald-800 hover:bg-emerald-50 border-0 font-semibold">
+                  Hoy
+                </Button>
+                <Button variant="secondary" size="sm" onClick={mesSiguiente} className="bg-white/20 hover:bg-white/30 text-white border-0">
                   <ChevronRight className="h-4 w-4" />
                 </Button>
               </div>
@@ -292,8 +319,8 @@ export function CalendarioTributario() {
                 {/* Encabezado días */}
                 <div className="grid grid-cols-7 gap-1 mb-2">
                   {DIAS_SEMANA.map(d => (
-                    <div key={d} className="text-center text-xs font-semibold text-muted-foreground py-2">
-                      {d}
+                    <div key={d.label} className={`text-center text-xs font-bold py-2 rounded-md ${d.color}`}>
+                      {d.label}
                     </div>
                   ))}
                 </div>
@@ -301,71 +328,87 @@ export function CalendarioTributario() {
                 <div className="grid grid-cols-7 gap-1">
                   {diasDelMes.map((celda, i) => {
                     if (!celda.fecha) {
-                      return <div key={i} className="min-h-[80px] rounded-md bg-muted/20" />;
+                      return <div key={i} className="min-h-[80px] rounded-md bg-muted/10" />;
                     }
                     const key = fechaKey(celda.fecha);
                     const eventosDia = eventosPorDia[key] || [];
                     const esHoyBool = esHoy(celda.fecha);
                     const feriado = obtenerFeriado(celda.fecha);
                     const domingo = esDomingo(celda.fecha);
+                    const sabado = celda.fecha.getDay() === 6;
                     const esSeleccionado = diaSeleccionado &&
                       celda.fecha.getDate() === diaSeleccionado.getDate() &&
                       celda.fecha.getMonth() === diaSeleccionado.getMonth() &&
                       celda.fecha.getFullYear() === diaSeleccionado.getFullYear();
 
                     // Clases según tipo de día
-                    let celdaClass = 'border-border hover:border-primary/40 hover:bg-muted/30';
+                    let celdaClass = 'bg-white border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/40 hover:shadow-sm';
+                    let numeroClass = 'text-slate-700';
+                    let badgeBg = '';
+
                     if (feriado) {
-                      celdaClass = 'border-red-300 bg-red-50/60 hover:bg-red-50';
+                      celdaClass = 'bg-gradient-to-br from-red-50 to-rose-100 border-red-400 hover:from-red-100 hover:to-rose-200 hover:shadow-md';
+                      numeroClass = 'text-red-800 font-bold';
+                      badgeBg = 'bg-red-600';
                     } else if (domingo) {
-                      celdaClass = 'border-orange-200 bg-orange-50/40 hover:bg-orange-50';
-                    }
-                    if (esSeleccionado) {
-                      celdaClass = feriado
-                        ? 'border-primary bg-primary/10 ring-1 ring-primary'
-                        : 'border-primary bg-primary/5 ring-1 ring-primary';
+                      celdaClass = 'bg-orange-50 border-orange-300 hover:bg-orange-100 hover:shadow-sm';
+                      numeroClass = 'text-orange-800 font-semibold';
+                    } else if (sabado) {
+                      celdaClass = 'bg-amber-50/60 border-amber-200 hover:bg-amber-100 hover:shadow-sm';
+                      numeroClass = 'text-amber-800';
                     }
 
-                    let numeroClass = 'text-muted-foreground';
-                    if (esHoyBool) numeroClass = 'text-primary font-bold';
-                    else if (feriado) numeroClass = 'text-red-700 font-semibold';
-                    else if (domingo) numeroClass = 'text-orange-700';
+                    if (esSeleccionado) {
+                      celdaClass = feriado
+                        ? 'bg-gradient-to-br from-red-100 to-rose-200 border-emerald-600 ring-2 ring-emerald-600 shadow-md'
+                        : 'bg-emerald-50 border-emerald-600 ring-2 ring-emerald-600 shadow-md';
+                    }
+
+                    if (esHoyBool && !esSeleccionado) {
+                      celdaClass = feriado
+                        ? 'bg-gradient-to-br from-red-100 to-rose-200 border-red-500 ring-2 ring-emerald-500 ring-offset-1 shadow-md'
+                        : 'bg-gradient-to-br from-emerald-50 to-teal-100 border-emerald-500 ring-2 ring-emerald-500 ring-offset-1 shadow-md';
+                      numeroClass = 'text-emerald-800 font-bold';
+                    }
 
                     return (
                       <button
                         key={i}
                         onClick={() => setDiaSeleccionado(celda.fecha)}
-                        title={feriado ? `Feriado: ${feriado.nombre}` : domingo ? 'Domingo (no laborable)' : undefined}
+                        title={feriado ? `Feriado: ${feriado.nombre}` : domingo ? 'Domingo (no laborable)' : sabado ? 'Sábado' : undefined}
                         className={`
-                          min-h-[80px] rounded-md border p-1.5 text-left transition-colors
+                          min-h-[80px] rounded-md border p-1.5 text-left transition-all duration-150 relative
                           ${celdaClass}
-                          ${esHoyBool && !esSeleccionado ? 'ring-2 ring-primary ring-offset-1' : ''}
                         `}
                       >
-                        <div className={`text-xs font-medium mb-1 ${numeroClass}`}>
-                          {celda.fecha.getDate()}
-                          {feriado && <span className="ml-1 text-[9px]">★</span>}
+                        <div className="flex items-center justify-between mb-1">
+                          <span className={`text-xs font-bold ${numeroClass} ${esHoyBool ? 'flex h-5 w-5 items-center justify-center rounded-full bg-emerald-600 text-white text-[10px]' : ''}`}>
+                            {celda.fecha.getDate()}
+                          </span>
+                          {feriado && <span className="text-[10px] text-red-600" title="Feriado nacional">★</span>}
+                          {sabado && !feriado && <span className="text-[8px] text-amber-600" title="Sábado">●</span>}
+                          {domingo && !feriado && <span className="text-[8px] text-orange-600" title="Domingo no laborable">●</span>}
                         </div>
                         <div className="space-y-0.5">
                           {feriado && (
                             <div
-                              className="text-[9px] leading-tight px-1 py-0.5 rounded bg-red-600 text-white truncate font-medium"
+                              className={`text-[9px] leading-tight px-1 py-0.5 rounded text-white truncate font-semibold ${badgeBg}`}
                               title={`Feriado: ${feriado.nombre}`}
                             >
-                              {feriado.nombre.length > 18 ? feriado.nombre.substring(0, 18) + '…' : feriado.nombre}
+                              {feriado.nombre.length > 16 ? feriado.nombre.substring(0, 16) + '…' : feriado.nombre}
                             </div>
                           )}
                           {eventosDia.slice(0, feriado ? 2 : 3).map(ev => (
                             <div
                               key={ev.id}
-                              className={`text-[10px] leading-tight px-1 py-0.5 rounded text-white truncate ${TIPO_COLOR[ev.tipo] || 'bg-gray-500'}`}
+                              className={`text-[10px] leading-tight px-1 py-0.5 rounded text-white truncate font-medium ${TIPO_COLOR[ev.tipo] || 'bg-gray-500'}`}
                               title={ev.titulo}
                             >
                               {TIPO_LABEL[ev.tipo] || ev.tipo}
                             </div>
                           ))}
                           {eventosDia.length > (feriado ? 2 : 3) && (
-                            <div className="text-[10px] text-muted-foreground px-1">
+                            <div className="text-[10px] text-slate-500 px-1 font-medium">
                               +{eventosDia.length - (feriado ? 2 : 3)} más
                             </div>
                           )}
