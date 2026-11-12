@@ -140,7 +140,7 @@ function calcConstruccion(t: TrabConstruccion, p: Parametros) {
   const afpCom = t.tipo === 'AFP' ? baseImp * afpComision(t.afp, p) : 0;
   const totalAfp = afpAport + afpPrima + afpCom;
   const conafovicer = (jornalBasico + dominical) * p.conafovicer;
-  const gratifAnual = jornalBasico * 80 / 12 * 12; // 80 jornales/año
+  const gratifAnual = t.jornalDia * 80; // 80 jornales diarios al año (Fiestas Patrias + Navidad)
   const quinta = calcQuinta(jornalBasico, gratifAnual, p);
   const totalDesc = onp + totalAfp + conafovicer + quinta;
   const neto = totalIng - totalDesc;

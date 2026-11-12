@@ -141,7 +141,7 @@ export function PlanillasManager() {
         <tr><th>Concepto</th><th style="text-align:right">Monto (S/)</th></tr>
         ${detalle.onp > 0 ? `<tr><td>ONP (13%)</td><td style="text-align:right">${detalle.onp.toFixed(2)}</td></tr>` : ''}
         ${detalle.afpAporte > 0 ? `<tr><td>AFP Aporte (10%)</td><td style="text-align:right">${detalle.afpAporte.toFixed(2)}</td></tr>` : ''}
-        ${detalle.afpPrima > 0 ? `<tr><td>AFP Prima (1.77%)</td><td style="text-align:right">${detalle.afpPrima.toFixed(2)}</td></tr>` : ''}
+        ${detalle.afpPrima > 0 ? `<tr><td>AFP Prima (1.37%)</td><td style="text-align:right">${detalle.afpPrima.toFixed(2)}</td></tr>` : ''}
         ${detalle.afpComision > 0 ? `<tr><td>AFP Comisión</td><td style="text-align:right">${detalle.afpComision.toFixed(2)}</td></tr>` : ''}
         ${detalle.retencion5ta > 0 ? `<tr><td>Retención 5ta categoría</td><td style="text-align:right">${detalle.retencion5ta.toFixed(2)}</td></tr>` : ''}
         <tr style="font-weight:bold;background:#f0f0f0"><td>TOTAL DESCUENTOS</td><td style="text-align:right">${detalle.totalDescuentos.toFixed(2)}</td></tr>

@@ -43,7 +43,7 @@ export function TrabajadoresManager({ empresaId, onBack }: { empresaId: string; 
 
   const blankForm = {
     dni: '', nombres: '', apellidoPaterno: '', apellidoMaterno: '',
-    cargo: '', area: '', remuneracion: 1025, tipoRemuneracion: 'mensual',
+    cargo: '', area: '', remuneracion: 1230, tipoRemuneracion: 'mensual',
     regimenPension: 'onp', afp: 'Habitat', asignacionFamiliar: false, hijos: 0,
     tipoContrato: 'indeterminado', fechaIngreso: new Date().toISOString().slice(0, 10),
     telefono: '', email: '', direccion: '',

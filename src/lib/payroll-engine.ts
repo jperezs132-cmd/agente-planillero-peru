@@ -212,7 +212,7 @@ export function calcularPlanilla(input: InputCalculo): ResultadoCalculo {
     afpPrima = Math.round(baseImponible * TASAS_2025.AFP_PRIMA * 100) / 100;
     afpComision = Math.round(baseImponible * TASAS_2025.AFP_COMISION[afp] * 100) / 100;
     afpTotal = afpAporte + afpPrima + afpComision;
-    detalles.push(`AFP ${afp}: Aporte 10% (S/ ${afpAporte.toFixed(2)}) + Prima 1.77% (S/ ${afpPrima.toFixed(2)}) + Comisión ${((TASAS_2025.AFP_COMISION[afp])*100).toFixed(2)}% (S/ ${afpComision.toFixed(2)}) = S/ ${afpTotal.toFixed(2)}`);
+    detalles.push(`AFP ${afp}: Aporte 10% (S/ ${afpAporte.toFixed(2)}) + Prima 1.37% (S/ ${afpPrima.toFixed(2)}) + Comisión ${((TASAS_2025.AFP_COMISION[afp])*100).toFixed(2)}% (S/ ${afpComision.toFixed(2)}) = S/ ${afpTotal.toFixed(2)}`);
   }
 
   // 7. Retención 5ta categoría
