@@ -6,10 +6,11 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Building2, Plus, Pencil, Trash2, Users, FileText } from 'lucide-react';
+import { Building2, Plus, Pencil, Trash2, Users, FileText, Search, CheckCircle2, Loader2, AlertTriangle, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { REGIMENES_INFO, type Regimen } from '@/lib/payroll-engine';
 
@@ -45,7 +46,76 @@ export function EmpresasManager({ onSelectEmpresa }: { onSelectEmpresa: (id: str
     representante: '',
   });
 
+  // Estado para consulta de RUC
+  const [rucBuscando, setRucBuscando] = useState(false);
+  const [rucEncontrado, setRucEncontrado] = useState<any>(null);
+  const [rucError, setRucError] = useState<string | null>(null);
+  const [mostrarConfigRUC, setMostrarConfigRUC] = useState(false);
+  const [tokenApisperuRUC, setTokenApisperuRUC] = useState('');
+
   useEffect(() => { load(); }, []);
+
+  // Función para consultar RUC automáticamente al tener 11 dígitos
+  async function consultarRUC(ruc: string) {
+    const limpio = ruc.replace(/\D/g, '');
+    if (limpio.length !== 11) {
+      setRucEncontrado(null);
+      setRucError(null);
+      return;
+    }
+    setRucBuscando(true);
+    setRucEncontrado(null);
+    setRucError(null);
+    try {
+      const res = await fetch('/api/verificar/ruc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ruc: limpio,
+          tokenApisperu: tokenApisperuRUC || undefined,
+        }),
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      if (data.encontrado && data.razonSocial) {
+        setRucEncontrado(data);
+        // Auto-llenar el formulario con los datos de SUNAT
+        setForm(f => ({
+          ...f,
+          ruc: limpio,
+          razonSocial: data.razonSocial || f.razonSocial,
+          nombreComercial: data.nombreComercial || f.nombreComercial,
+          direccion: data.direccion || f.direccion,
+          actividadEcon: data.actividadEcon || f.actividadEcon,
+        }));
+        toast.success(`Empresa encontrada: ${data.razonSocial}`);
+      } else if (data.valido === false) {
+        setRucError(data.mensaje || 'RUC inválido');
+      } else {
+        setRucEncontrado(null);
+        setRucError(data.mensaje || 'RUC no encontrado');
+        if (data.requiereToken) {
+          setRucError('Para consulta automática SUNAT, configura un token de apisperu.com (gratis, 1000 consultas/mes)');
+        }
+      }
+    } catch {
+      setRucError('Error al consultar RUC');
+    } finally {
+      setRucBuscando(false);
+    }
+  }
+
+  // Maneja cambios en el input RUC con debounce
+  function onRucChange(value: string) {
+    const limpio = value.replace(/\D/g, '').slice(0, 11);
+    setForm(f => ({ ...f, ruc: limpio }));
+    setRucEncontrado(null);
+    setRucError(null);
+    if (limpio.length === 11) {
+      // Pequeño debounce para no consultar en cada tecla
+      setTimeout(() => consultarRUC(limpio), 200);
+    }
+  }
 
   async function load() {
     setLoading(true);
@@ -58,6 +128,8 @@ export function EmpresasManager({ onSelectEmpresa }: { onSelectEmpresa: (id: str
   function openNew() {
     setEditId(null);
     setForm({ ruc: '', razonSocial: '', nombreComercial: '', regimen: 'general728', direccion: '', actividadEcon: '', telefono: '', email: '', representante: '' });
+    setRucEncontrado(null);
+    setRucError(null);
     setOpen(true);
   }
 
@@ -74,6 +146,8 @@ export function EmpresasManager({ onSelectEmpresa }: { onSelectEmpresa: (id: str
       email: e.email || '',
       representante: e.representante || '',
     });
+    setRucEncontrado(null);
+    setRucError(null);
     setOpen(true);
   }
 
@@ -167,8 +241,64 @@ export function EmpresasManager({ onSelectEmpresa }: { onSelectEmpresa: (id: str
           <div className="grid gap-4 py-2">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label>RUC *</Label>
-                <Input value={form.ruc} onChange={e => setForm({ ...form, ruc: e.target.value })} maxLength={11} />
+                <Label>RUC * (11 dígitos)</Label>
+                <div className="relative">
+                  <Input
+                    value={form.ruc}
+                    onChange={e => onRucChange(e.target.value)}
+                    maxLength={11}
+                    placeholder="Ej: 20512345671"
+                    className={rucEncontrado ? 'border-emerald-500 pr-10' : rucError ? 'border-red-500 pr-10' : 'pr-10'}
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2">
+                    {rucBuscando && <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />}
+                    {rucEncontrado && !rucBuscando && <CheckCircle2 className="h-4 w-4 text-emerald-600" />}
+                    {rucError && !rucBuscando && <AlertTriangle className="h-4 w-4 text-red-500" />}
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground">
+                  {form.ruc.length}/11 dígitos
+                  {form.ruc.length === 11 && !rucBuscando && !rucEncontrado && !rucError && ' ✓ completo'}
+                </p>
+                {/* Indicador de empresa encontrada */}
+                {rucEncontrado && (
+                  <Alert className="border-emerald-200 bg-emerald-50 py-2">
+                    <CheckCircle2 className="h-3 w-3 text-emerald-700" />
+                    <AlertTitle className="text-xs text-emerald-800">Empresa encontrada en SUNAT</AlertTitle>
+                    <AlertDescription className="text-xs text-emerald-700">
+                      <div className="font-semibold">{rucEncontrado.razonSocial}</div>
+                      {rucEncontrado.direccion && <div>Dirección: {rucEncontrado.direccion}</div>}
+                      {rucEncontrado.estado && <div>Estado: {rucEncontrado.estado}</div>}
+                      <div className="text-[10px] mt-1 opacity-75">Fuente: {rucEncontrado.fuente}</div>
+                    </AlertDescription>
+                  </Alert>
+                )}
+                {/* Error */}
+                {rucError && (
+                  <Alert className="border-amber-200 bg-amber-50 py-2">
+                    <AlertTriangle className="h-3 w-3 text-amber-700" />
+                    <AlertDescription className="text-xs text-amber-700">{rucError}</AlertDescription>
+                  </Alert>
+                )}
+                {/* Configuración de token */}
+                <Button variant="ghost" size="sm" onClick={() => setMostrarConfigRUC(!mostrarConfigRUC)} className="w-full text-xs h-7">
+                  {mostrarConfigRUC ? 'Ocultar' : 'Mostrar'} configuración API SUNAT (opcional)
+                </Button>
+                {mostrarConfigRUC && (
+                  <div className="space-y-1 rounded-md border bg-muted/30 p-2">
+                    <Label className="text-xs">Token apisperu.com (gratis, 1000 consultas/mes)</Label>
+                    <Input
+                      type="password"
+                      placeholder="Regístrate en apisperu.com y pega tu token"
+                      value={tokenApisperuRUC}
+                      onChange={e => setTokenApisperuRUC(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Sin token, la búsqueda funciona solo para empresas ya registradas en el sistema.
+                    </p>
+                  </div>
+                )}
               </div>
               <div className="space-y-2">
                 <Label>Régimen *</Label>
@@ -183,8 +313,13 @@ export function EmpresasManager({ onSelectEmpresa }: { onSelectEmpresa: (id: str
               </div>
             </div>
             <div className="space-y-2">
-              <Label>Razón Social *</Label>
-              <Input value={form.razonSocial} onChange={e => setForm({ ...form, razonSocial: e.target.value })} />
+              <Label>Razón Social * {rucEncontrado && <span className="text-xs text-emerald-700">(auto-completado desde SUNAT)</span>}</Label>
+              <Input
+                value={form.razonSocial}
+                onChange={e => setForm({ ...form, razonSocial: e.target.value })}
+                placeholder="Se auto-completa al ingresar el RUC"
+                className={rucEncontrado ? 'border-emerald-300 bg-emerald-50/30' : ''}
+              />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
