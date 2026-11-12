@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon } from 'lucide-react';
+import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dashboard } from '@/components/planillero/dashboard';
@@ -10,16 +10,18 @@ import { TrabajadoresManager } from '@/components/planillero/trabajadores-manage
 import { PlanillasManager } from '@/components/planillero/planillas-manager';
 import { CalculadoraPlanilla } from '@/components/planillero/calculadora-planilla';
 import { CuadroCalculos } from '@/components/planillero/cuadro-calculos';
+import { PlanillaMultiRegimen } from '@/components/planillero/planilla-multi-regimen';
 import { NormasLaborales } from '@/components/planillero/normas-laborales';
 import { CalendarioTributario } from '@/components/planillero/calendario-tributario';
 import { BeneficiosSociales } from '@/components/planillero/beneficios-sociales';
 import { TRegistroPlame } from '@/components/planillero/tregistro-plame';
 import { Verificadores } from '@/components/planillero/verificadores';
 
-type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'cuadro' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores';
+type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'cuadro' | 'multiregimen' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores';
 
 const NAV: Array<{ id: Seccion; label: string; icon: any; group: string }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Principal' },
+  { id: 'multiregimen', label: 'Planilla Multi-Régimen', icon: Layers, group: 'Principal' },
   { id: 'empresas', label: 'Empresas', icon: Building2, group: 'Gestión' },
   { id: 'trabajadores', label: 'Trabajadores', icon: Users, group: 'Gestión' },
   { id: 'planillas', label: 'Planillas', icon: FileText, group: 'Gestión' },
@@ -129,6 +131,7 @@ export default function Home() {
         <main className="flex-1 min-w-0 p-4 md:p-6">
           <div className="max-w-7xl mx-auto">
             {seccion === 'dashboard' && <Dashboard />}
+            {seccion === 'multiregimen' && <PlanillaMultiRegimen />}
             {seccion === 'empresas' && <EmpresasManager onSelectEmpresa={gestionarEmpresa} />}
             {seccion === 'trabajadores' && (
               empresaSeleccionada ? (
