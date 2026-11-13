@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers } from 'lucide-react';
+import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dashboard } from '@/components/planillero/dashboard';
@@ -19,20 +19,27 @@ import { Verificadores } from '@/components/planillero/verificadores';
 
 type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'cuadro' | 'multiregimen' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores';
 
-const NAV: Array<{ id: Seccion; label: string; icon: any; group: string }> = [
-  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Principal' },
-  { id: 'multiregimen', label: 'Planilla Multi-Régimen', icon: Layers, group: 'Principal' },
-  { id: 'empresas', label: 'Empresas', icon: Building2, group: 'Gestión' },
-  { id: 'trabajadores', label: 'Trabajadores', icon: Users, group: 'Gestión' },
-  { id: 'planillas', label: 'Planillas', icon: FileText, group: 'Gestión' },
-  { id: 'calculadora', label: 'Calculadora', icon: Calculator, group: 'Herramientas' },
-  { id: 'cuadro', label: 'Cuadro de Cálculos', icon: TableIcon, group: 'Herramientas' },
-  { id: 'beneficios', label: 'Beneficios Sociales', icon: Gift, group: 'Herramientas' },
-  { id: 'verificadores', label: 'Verificadores DNI/Banco', icon: ShieldCheck, group: 'Herramientas' },
-  { id: 'tregistro', label: 'T-REGISTRO / PLAME', icon: FileSpreadsheet, group: 'Herramientas' },
-  { id: 'normas', label: 'Normas Laborales', icon: BookOpen, group: 'Referencia' },
-  { id: 'calendario', label: 'Calendario Tributario', icon: Calendar, group: 'Referencia' },
+const NAV: Array<{ id: Seccion; label: string; icon: any; group: string; desc?: string }> = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Principal', desc: 'Resumen general' },
+  { id: 'multiregimen', label: 'Planilla Multi-Régimen', icon: Layers, group: 'Principal', desc: '5 pestañas especializadas' },
+  { id: 'empresas', label: 'Empresas', icon: Building2, group: 'Gestión', desc: 'RUC + razón social' },
+  { id: 'trabajadores', label: 'Trabajadores', icon: Users, group: 'Gestión', desc: 'DNI + datos' },
+  { id: 'planillas', label: 'Planillas', icon: FileText, group: 'Gestión', desc: 'Generación mensual' },
+  { id: 'calculadora', label: 'Calculadora', icon: Calculator, group: 'Herramientas', desc: 'Cálculo individual' },
+  { id: 'cuadro', label: 'Cuadro de Cálculos', icon: TableIcon, group: 'Herramientas', desc: 'Tabla completa' },
+  { id: 'beneficios', label: 'Beneficios Sociales', icon: Gift, group: 'Herramientas', desc: 'CTS, gratif, vac' },
+  { id: 'verificadores', label: 'Verificadores', icon: ShieldCheck, group: 'Herramientas', desc: 'DNI + banco' },
+  { id: 'tregistro', label: 'T-REGISTRO / PLAME', icon: FileSpreadsheet, group: 'Herramientas', desc: 'SUNAT + MTPE' },
+  { id: 'normas', label: 'Normas Laborales', icon: BookOpen, group: 'Referencia', desc: '28 normas vigentes' },
+  { id: 'calendario', label: 'Calendario Tributario', icon: Calendar, group: 'Referencia', desc: 'Feriados + vencimientos' },
 ];
+
+const GRUPO_INFO: Record<string, { color: string; bg: string }> = {
+  'Principal': { color: 'text-emerald-700', bg: 'bg-emerald-50' },
+  'Gestión': { color: 'text-blue-700', bg: 'bg-blue-50' },
+  'Herramientas': { color: 'text-purple-700', bg: 'bg-purple-50' },
+  'Referencia': { color: 'text-amber-700', bg: 'bg-amber-50' },
+};
 
 export default function Home() {
   const [seccion, setSeccion] = useState<Seccion>('dashboard');
@@ -40,6 +47,7 @@ export default function Home() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const grupos = Array.from(new Set(NAV.map(n => n.group)));
+  const currentSection = NAV.find(n => n.id === seccion);
 
   function navegar(s: Seccion) {
     setSeccion(s);
@@ -53,82 +61,147 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      {/* Header */}
-      <header className="sticky top-0 z-40 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-        <div className="flex h-14 items-center px-4 gap-3">
-          <Button variant="ghost" size="sm" className="md:hidden" onClick={() => setSidebarOpen(!sidebarOpen)}>
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 flex flex-col">
+      {/* Header con gradiente */}
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 shadow-lg">
+        <div className="flex h-16 items-center px-4 gap-3">
+          <Button variant="ghost" size="sm" className="md:hidden text-white hover:bg-white/20" onClick={() => setSidebarOpen(!sidebarOpen)}>
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
-          <div className="flex items-center gap-2 flex-1">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground font-bold text-sm">
-              AP
+          <div className="flex items-center gap-3 flex-1">
+            {/* Logo mejorado */}
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 shadow-md ring-2 ring-white/30">
+              <span className="text-emerald-700 font-extrabold text-base">AP</span>
             </div>
             <div className="flex-1 min-w-0">
-              <h1 className="text-base font-bold leading-tight truncate">Agente Planillero Perú</h1>
-              <p className="text-xs text-muted-foreground leading-tight hidden sm:block">
-                Sistema integral de planillas · 6 regímenes laborales
+              <h1 className="text-base font-bold leading-tight truncate text-white">
+                Agente Planillero Perú
+              </h1>
+              <p className="text-xs text-emerald-100 leading-tight hidden sm:block">
+                Sistema integral de planillas · 6 regímenes laborales · 12 módulos
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="hidden sm:inline-flex text-xs">2026</Badge>
+          <div className="hidden md:flex items-center gap-2">
+            <Badge className="bg-white/20 text-white border-white/30 hover:bg-white/30 text-xs">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 mr-1.5 animate-pulse" />
+              Online 2026
+            </Badge>
+          </div>
+        </div>
+        {/* Breadcrumb sutil */}
+        <div className="px-4 pb-2 flex items-center gap-1 text-xs text-emerald-100">
+          <span>Inicio</span>
+          {currentSection && (
+            <>
+              <ChevronRight className="h-3 w-3" />
+              <span className="font-medium text-white">{currentSection.group}</span>
+              <ChevronRight className="h-3 w-3" />
+              <span className="font-bold text-white">{currentSection.label}</span>
+            </>
+          )}
         </div>
       </header>
 
       <div className="flex flex-1">
-        {/* Sidebar */}
+        {/* Sidebar overlay mobile */}
         {sidebarOpen && (
-          <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setSidebarOpen(false)} />
+          <div className="fixed inset-0 z-30 bg-black/40 backdrop-blur-sm md:hidden" onClick={() => setSidebarOpen(false)} />
         )}
+
+        {/* Sidebar mejorado */}
         <aside className={`
           ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'}
           md:translate-x-0
-          fixed md:sticky top-14 left-0 z-30
-          w-60 shrink-0 border-r bg-background
-          h-[calc(100vh-3.5rem)] overflow-y-auto
-          transition-transform
+          fixed md:sticky top-0 md:top-20 left-0 z-30
+          w-64 shrink-0 bg-white/80 backdrop-blur-sm border-r border-slate-200
+          h-screen md:h-[calc(100vh-5rem)] overflow-y-auto
+          transition-transform duration-300 ease-out
+          shadow-xl md:shadow-none
         `}>
-          <nav className="p-3 space-y-4">
-            {grupos.map(grupo => (
-              <div key={grupo}>
-                <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-2 mb-1.5">
-                  {grupo}
+          <nav className="p-3 space-y-5">
+            {grupos.map(grupo => {
+              const info = GRUPO_INFO[grupo] || GRUPO_INFO['Principal'];
+              const items = NAV.filter(n => n.group === grupo);
+              return (
+                <div key={grupo}>
+                  <div className={`flex items-center gap-2 px-2 mb-2`}>
+                    <div className={`h-1.5 w-1.5 rounded-full ${info.color.replace('text-', 'bg-')}`} />
+                    <span className={`text-[10px] font-bold uppercase tracking-wider ${info.color}`}>
+                      {grupo}
+                    </span>
+                    <span className="text-[10px] text-slate-400 ml-auto">{items.length}</span>
+                  </div>
+                  <div className="space-y-1">
+                    {items.map(item => {
+                      const Icon = item.icon;
+                      const active = seccion === item.id;
+                      return (
+                        <button
+                          key={item.id}
+                          onClick={() => navegar(item.id)}
+                          title={item.desc}
+                          className={`
+                            w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-sm text-left transition-all duration-150 group
+                            ${active
+                              ? 'bg-gradient-to-r from-emerald-600 to-teal-600 text-white shadow-md shadow-emerald-600/20'
+                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                            }
+                          `}
+                        >
+                          <Icon className={`h-4 w-4 shrink-0 transition-transform ${active ? 'scale-110' : 'group-hover:scale-105'}`} />
+                          <div className="flex-1 min-w-0">
+                            <div className="font-medium truncate text-[13px]">{item.label}</div>
+                            {active && item.desc && (
+                              <div className="text-[10px] text-emerald-100 truncate">{item.desc}</div>
+                            )}
+                          </div>
+                          {active && <ChevronRight className="h-3 w-3 shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-                <div className="space-y-0.5">
-                  {NAV.filter(n => n.group === grupo).map(item => {
-                    const Icon = item.icon;
-                    const active = seccion === item.id;
-                    return (
-                      <button
-                        key={item.id}
-                        onClick={() => navegar(item.id)}
-                        className={`
-                          w-full flex items-center gap-2 px-2 py-1.5 rounded-md text-sm text-left transition-colors
-                          ${active ? 'bg-primary text-primary-foreground' : 'hover:bg-muted'}
-                        `}
-                      >
-                        <Icon className="h-4 w-4 shrink-0" />
-                        <span className="truncate">{item.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </nav>
-          <div className="p-3 mt-4 border-t text-xs text-muted-foreground space-y-1">
-            <div className="font-semibold">Tasas vigentes 2026</div>
-            <div>RMV: S/ 1,230.00 (oct 26)</div>
-            <div>UIT: S/ 5,500.00 (DS 301-2025-EF)</div>
-            <div>ONP: 13% · AFP: 12.84%-13.06%</div>
-            <div>AFP Prima: 1.37% (Ley 32123)</div>
-            <div>EsSalud: 9% (4% agrario)</div>
-            <div>Rem. máx. asegurable: S/ 12,732.70</div>
+
+          {/* Panel de tasas vigentes mejorado */}
+          <div className="mx-3 mb-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 border border-slate-200 p-3">
+            <div className="flex items-center gap-1.5 mb-2">
+              <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">Tasas vigentes 2026</span>
+            </div>
+            <div className="space-y-1.5 text-[11px]">
+              <div className="flex justify-between">
+                <span className="text-slate-500">RMV</span>
+                <span className="font-mono font-bold text-slate-800">S/ 1,230</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">UIT</span>
+                <span className="font-mono font-bold text-slate-800">S/ 5,500</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">ONP</span>
+                <span className="font-mono font-bold text-slate-800">13%</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">AFP Prima</span>
+                <span className="font-mono font-bold text-emerald-700">1.37%</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">EsSalud</span>
+                <span className="font-mono font-bold text-slate-800">9% / 4% agrario</span>
+              </div>
+              <div className="pt-1.5 mt-1.5 border-t border-slate-200 text-[10px] text-slate-400">
+                Vigente desde oct 2026 · DS 301-2025-EF
+              </div>
+            </div>
           </div>
         </aside>
 
         {/* Main content */}
-        <main className="flex-1 min-w-0 p-4 md:p-6">
+        <main className="flex-1 min-w-0 p-4 md:p-6 lg:p-8">
           <div className="max-w-7xl mx-auto">
             {seccion === 'dashboard' && <Dashboard />}
             {seccion === 'multiregimen' && <PlanillaMultiRegimen />}
@@ -137,14 +210,15 @@ export default function Home() {
               empresaSeleccionada ? (
                 <TrabajadoresManager empresaId={empresaSeleccionada} onBack={() => { setEmpresaSeleccionada(null); setSeccion('empresas'); }} />
               ) : (
-                <div className="space-y-4">
-                  <div>
-                    <h2 className="text-2xl font-bold">Trabajadores</h2>
-                    <p className="text-sm text-muted-foreground">Selecciona una empresa para gestionar sus trabajadores</p>
+                <div className="space-y-6">
+                  <div className="rounded-2xl bg-gradient-to-br from-blue-50 to-indigo-50 border border-blue-100 p-8 text-center">
+                    <Users className="mx-auto h-12 w-12 text-blue-600 mb-3" />
+                    <h2 className="text-2xl font-bold text-blue-900 mb-2">Gestión de Trabajadores</h2>
+                    <p className="text-sm text-blue-700 mb-4">Selecciona una empresa para gestionar sus trabajadores</p>
+                    <Button onClick={() => setSeccion('empresas')} className="bg-blue-600 hover:bg-blue-700">
+                      <Building2 className="mr-2 h-4 w-4" /> Ir a Empresas
+                    </Button>
                   </div>
-                  <Button onClick={() => setSeccion('empresas')}>
-                    <Building2 className="mr-2 h-4 w-4" /> Ir a Empresas
-                  </Button>
                 </div>
               )
             )}
@@ -160,10 +234,12 @@ export default function Home() {
         </main>
       </div>
 
-      {/* Footer */}
-      <footer className="border-t mt-auto">
-        <div className="px-4 py-3 text-xs text-muted-foreground text-center">
-          Agente Planillero Perú · Sistema de gestión de planillas con 6 regímenes laborales · Datos basados en normativa SUNAT/MTPE vigente nov 2026 (RMV S/ 1,230 · UIT S/ 5,500)
+      {/* Footer minimalista */}
+      <footer className="bg-slate-900 text-slate-400">
+        <div className="px-4 py-3 text-xs text-center">
+          <span className="text-slate-300 font-medium">Agente Planillero Perú</span>
+          <span className="mx-2 text-slate-600">·</span>
+          <span>6 regímenes laborales · 12 módulos · Normativa SUNAT/MTPE vigente nov 2026</span>
         </div>
       </footer>
     </div>

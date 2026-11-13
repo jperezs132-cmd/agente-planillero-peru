@@ -49,83 +49,112 @@ export function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-2xl font-bold">Dashboard</h2>
-        <p className="text-sm text-muted-foreground">Resumen general del sistema de planillas</p>
+      {/* Header con gradiente */}
+      <div className="rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 p-6 text-white shadow-lg">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <h2 className="text-2xl font-bold">Dashboard</h2>
+            <p className="text-emerald-100 text-sm mt-1">Resumen general del sistema de planillas</p>
+          </div>
+          <div className="flex items-center gap-2">
+            <div className="bg-white/20 backdrop-blur-sm rounded-lg px-3 py-1.5">
+              <div className="text-[10px] uppercase tracking-wider text-emerald-100">Periodo activo</div>
+              <div className="text-sm font-bold">2026-10</div>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* KPIs */}
+      {/* KPIs con gradientes */}
       <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
-        <Card>
+        <Card className="bg-gradient-to-br from-emerald-500 to-teal-600 text-white border-0 shadow-md hover:shadow-lg transition-shadow">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs text-muted-foreground uppercase">Empresas</div>
-                <div className="text-2xl font-bold">{data.empresas}</div>
+                <div className="text-[10px] uppercase tracking-wider text-emerald-100">Empresas</div>
+                <div className="text-3xl font-bold mt-1">{data.empresas}</div>
+                <div className="text-[10px] text-emerald-100 mt-1">registradas</div>
               </div>
-              <Building2 className="h-8 w-8 text-primary opacity-50" />
+              <div className="rounded-xl bg-white/20 p-2.5">
+                <Building2 className="h-7 w-7" />
+              </div>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white border-0 shadow-md hover:shadow-lg transition-shadow">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs text-muted-foreground uppercase">Trabajadores</div>
-                <div className="text-2xl font-bold">{data.trabajadores}</div>
+                <div className="text-[10px] uppercase tracking-wider text-blue-100">Trabajadores</div>
+                <div className="text-3xl font-bold mt-1">{data.trabajadores}</div>
+                <div className="text-[10px] text-blue-100 mt-1">activos</div>
               </div>
-              <Users className="h-8 w-8 text-primary opacity-50" />
+              <div className="rounded-xl bg-white/20 p-2.5">
+                <Users className="h-7 w-7" />
+              </div>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white border-0 shadow-md hover:shadow-lg transition-shadow">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs text-muted-foreground uppercase">Planillas</div>
-                <div className="text-2xl font-bold">{data.planillas}</div>
+                <div className="text-[10px] uppercase tracking-wider text-purple-100">Planillas</div>
+                <div className="text-3xl font-bold mt-1">{data.planillas}</div>
+                <div className="text-[10px] text-purple-100 mt-1">generadas</div>
               </div>
-              <FileText className="h-8 w-8 text-primary opacity-50" />
+              <div className="rounded-xl bg-white/20 p-2.5">
+                <FileText className="h-7 w-7" />
+              </div>
             </div>
           </CardContent>
         </Card>
-        <Card>
+        <Card className="bg-gradient-to-br from-amber-500 to-orange-600 text-white border-0 shadow-md hover:shadow-lg transition-shadow">
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-xs text-muted-foreground uppercase">Normas</div>
-                <div className="text-2xl font-bold">{data.normas}</div>
+                <div className="text-[10px] uppercase tracking-wider text-amber-100">Normas</div>
+                <div className="text-3xl font-bold mt-1">{data.normas}</div>
+                <div className="text-[10px] text-amber-100 mt-1">laborales</div>
               </div>
-              <BookOpen className="h-8 w-8 text-primary opacity-50" />
+              <div className="rounded-xl bg-white/20 p-2.5">
+                <BookOpen className="h-7 w-7" />
+              </div>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Costos */}
+      {/* Costos con diseño mejorado */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="rounded-lg bg-emerald-50 p-3">
-                <Wallet className="h-5 w-5 text-emerald-700" />
+        <Card className="border-2 border-emerald-200 shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-center gap-4">
+              <div className="rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 p-4 shadow-md">
+                <Wallet className="h-8 w-8 text-white" />
               </div>
-              <div>
-                <div className="text-xs text-muted-foreground uppercase">Costo Total Planillas</div>
-                <div className="text-2xl font-bold">S/ {data.costoTotalPlanillas.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</div>
+              <div className="flex-1">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider">Costo Total Planillas</div>
+                <div className="text-3xl font-bold text-emerald-700 mt-1">
+                  S/ {data.costoTotalPlanillas.toLocaleString('es-PE', { minimumFractionDigits: 2 })}
+                </div>
+                <div className="text-xs text-muted-foreground mt-1">Ingresos + aportes empleador</div>
               </div>
             </div>
           </CardContent>
         </Card>
-        <Card>
-          <CardContent className="p-4">
-            <div className="flex items-center gap-3">
-              <div className="rounded-lg bg-amber-50 p-3">
-                <TrendingUp className="h-5 w-5 text-amber-700" />
+        <Card className="border-2 border-blue-200 shadow-sm">
+          <CardContent className="p-5">
+            <div className="flex items-center gap-4">
+              <div className="rounded-2xl bg-gradient-to-br from-blue-500 to-indigo-600 p-4 shadow-md">
+                <TrendingUp className="h-8 w-8 text-white" />
               </div>
-              <div>
-                <div className="text-xs text-muted-foreground uppercase">Neto Pagado a Trabajadores</div>
-                <div className="text-2xl font-bold">S/ {data.netoTotal.toLocaleString('es-PE', { minimumFractionDigits: 2 })}</div>
+              <div className="flex-1">
+                <div className="text-xs text-muted-foreground uppercase tracking-wider">Neto Pagado a Trabajadores</div>
+                <div className="text-3xl font-bold text-blue-700 mt-1">
+                  S/ {data.netoTotal.toLocaleString('es-PE', { minimumFractionDigits: 2 })}
+                </div>
+                <div className="text-xs text-muted-foreground mt-1">Después de descuentos</div>
               </div>
             </div>
           </CardContent>
@@ -134,9 +163,11 @@ export function Dashboard() {
 
       {/* Gráficos */}
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Empresas por Régimen</CardTitle>
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="bg-gradient-to-r from-emerald-50 to-teal-50 rounded-t-lg">
+            <CardTitle className="text-base flex items-center gap-2 text-emerald-800">
+              <Building2 className="h-4 w-4" /> Empresas por Régimen
+            </CardTitle>
             <CardDescription>Distribución de empresas registradas</CardDescription>
           </CardHeader>
           <CardContent>
@@ -161,9 +192,11 @@ export function Dashboard() {
           </CardContent>
         </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Trabajadores por Régimen</CardTitle>
+        <Card className="shadow-sm hover:shadow-md transition-shadow">
+          <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-t-lg">
+            <CardTitle className="text-base flex items-center gap-2 text-blue-800">
+              <Users className="h-4 w-4" /> Trabajadores por Régimen
+            </CardTitle>
             <CardDescription>Distribución de la masa laboral</CardDescription>
           </CardHeader>
           <CardContent>
