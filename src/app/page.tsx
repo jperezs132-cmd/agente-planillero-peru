@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight } from 'lucide-react';
+import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dashboard } from '@/components/planillero/dashboard';
@@ -16,6 +16,7 @@ import { CalendarioTributario } from '@/components/planillero/calendario-tributa
 import { BeneficiosSociales } from '@/components/planillero/beneficios-sociales';
 import { TRegistroPlame } from '@/components/planillero/tregistro-plame';
 import { Verificadores } from '@/components/planillero/verificadores';
+import { CommandPalette } from '@/components/planillero/command-palette';
 
 type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'cuadro' | 'multiregimen' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores';
 
@@ -45,6 +46,7 @@ export default function Home() {
   const [seccion, setSeccion] = useState<Seccion>('dashboard');
   const [empresaSeleccionada, setEmpresaSeleccionada] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [periodo, setPeriodo] = useState('2026-10');
 
   const grupos = Array.from(new Set(NAV.map(n => n.group)));
   const currentSection = NAV.find(n => n.id === seccion);
@@ -62,6 +64,9 @@ export default function Home() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-emerald-50/30 flex flex-col">
+      {/* Command Palette */}
+      <CommandPalette onNavigate={(s) => navegar(s as Seccion)} />
+
       {/* Header con gradiente */}
       <header className="sticky top-0 z-40 bg-gradient-to-r from-emerald-700 via-teal-700 to-emerald-800 shadow-lg">
         <div className="flex h-16 items-center px-4 gap-3">
@@ -69,9 +74,9 @@ export default function Home() {
             {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
           <div className="flex items-center gap-3 flex-1">
-            {/* Logo mejorado */}
+            {/* Logo profesional con icono */}
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/95 shadow-md ring-2 ring-white/30">
-              <span className="text-emerald-700 font-extrabold text-base">AP</span>
+              <Calculator className="h-5 w-5 text-emerald-700" />
             </div>
             <div className="flex-1 min-w-0">
               <h1 className="text-base font-bold leading-tight truncate text-white">
@@ -82,15 +87,41 @@ export default function Home() {
               </p>
             </div>
           </div>
-          <div className="hidden md:flex items-center gap-2">
-            <Badge className="bg-white/20 text-white border-white/30 hover:bg-white/30 text-xs">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 mr-1.5 animate-pulse" />
-              Online 2026
-            </Badge>
+
+          {/* Botón de búsqueda (Command Palette) - dispara Ctrl+K */}
+          <button
+            onClick={() => {
+              const event = new KeyboardEvent('keydown', { key: 'k', ctrlKey: true });
+              window.dispatchEvent(event);
+            }}
+            className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs transition-colors border border-white/20"
+            title="Buscar (Ctrl+K)"
+          >
+            <Search className="h-3.5 w-3.5" />
+            <span className="hidden lg:inline">Buscar módulo...</span>
+            <kbd className="hidden lg:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono bg-white/20 rounded">⌘K</kbd>
+          </button>
+
+          {/* Selector de periodo */}
+          <div className="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/15 border border-white/20">
+            <CalendarDays className="h-3.5 w-3.5 text-white" />
+            <input
+              type="month"
+              value={periodo}
+              onChange={e => setPeriodo(e.target.value)}
+              className="bg-transparent border-0 outline-none text-xs text-white cursor-pointer"
+              style={{ colorScheme: 'dark' }}
+            />
           </div>
+
+          <Badge className="bg-white/20 text-white border-white/30 hover:bg-white/30 text-xs">
+            <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 mr-1.5 animate-pulse" />
+            Online
+          </Badge>
         </div>
         {/* Breadcrumb sutil */}
         <div className="px-4 pb-2 flex items-center gap-1 text-xs text-emerald-100">
+          <Briefcase className="h-3 w-3" />
           <span>Inicio</span>
           {currentSection && (
             <>
