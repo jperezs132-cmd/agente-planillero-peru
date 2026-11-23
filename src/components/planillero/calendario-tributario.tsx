@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
-import { Calendar, ChevronLeft, ChevronRight, AlertCircle, Clock, Plus } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, AlertCircle, Clock, Plus, UserCheck, Cake } from 'lucide-react';
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -23,12 +23,26 @@ interface Evento {
   recurrente: string | null;
 }
 
+interface AniversarioLaboral {
+  id: string;
+  nombreCompleto: string;
+  cargo: string | null;
+  diaIngreso: number;
+  mesIngreso: number;
+  anioIngreso: number;
+  anosServicio: number;
+  empresa: string;
+  regimen: string;
+}
+
 const TIPO_COLOR: Record<string, string> = {
   pdt601: 'bg-red-500',
   plame: 'bg-blue-500',
   cts: 'bg-emerald-500',
   gratificacion: 'bg-amber-500',
   utilidades: 'bg-purple-500',
+  aniversario: 'bg-pink-500',
+  aniversario_anual: 'bg-fuchsia-600',
   general: 'bg-gray-500',
 };
 
@@ -38,6 +52,8 @@ const TIPO_BADGE: Record<string, string> = {
   cts: 'bg-emerald-100 text-emerald-800 border-emerald-200',
   gratificacion: 'bg-amber-100 text-amber-800 border-amber-200',
   utilidades: 'bg-purple-100 text-purple-800 border-purple-200',
+  aniversario: 'bg-pink-100 text-pink-800 border-pink-200',
+  aniversario_anual: 'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300',
   general: 'bg-gray-100 text-gray-800 border-gray-200',
 };
 
@@ -47,6 +63,8 @@ const TIPO_LABEL: Record<string, string> = {
   cts: 'CTS',
   gratificacion: 'Gratificación',
   utilidades: 'Utilidades',
+  aniversario: 'Aniversario mensual',
+  aniversario_anual: 'Aniversario anual',
   general: 'General',
 };
 
@@ -63,10 +81,12 @@ const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', '
 
 export function CalendarioTributario() {
   const [eventos, setEventos] = useState<Evento[]>([]);
+  const [aniversarios, setAniversarios] = useState<AniversarioLaboral[]>([]);
   const [loading, setLoading] = useState(true);
   const [mesActual, setMesActual] = useState(new Date());
   const [diaSeleccionado, setDiaSeleccionado] = useState<Date | null>(null);
   const [dialogNuevo, setDialogNuevo] = useState(false);
+  const [mostrarAniversarios, setMostrarAniversarios] = useState(true);
   const [nuevoEvento, setNuevoEvento] = useState({
     titulo: '',
     descripcion: '',
@@ -76,15 +96,16 @@ export function CalendarioTributario() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/calendario')
-      .then(r => r.json())
-      .then(data => {
-        if (!cancelled) {
-          setEventos(data);
-          setLoading(false);
-        }
-      })
-      .catch(() => { if (!cancelled) setLoading(false); });
+    Promise.all([
+      fetch('/api/calendario').then(r => r.json()),
+      fetch('/api/trabajadores/fechas-ingreso').then(r => r.json()).catch(() => []),
+    ]).then(([evs, anivs]) => {
+      if (!cancelled) {
+        setEventos(evs);
+        setAniversarios(anivs);
+        setLoading(false);
+      }
+    }).catch(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, []);
 
@@ -133,6 +154,31 @@ export function CalendarioTributario() {
     }
     return map;
   }, [eventos]);
+
+  // Indexar aniversarios laborales por día del mes visible
+  // Cada trabajador tiene un aniversario el día de su ingreso en cada mes
+  // Y un aniversario anual cuando el mes coincide con el mes de ingreso
+  const aniversariosPorDia = useMemo(() => {
+    if (!mostrarAniversarios) return {};
+    const map: Record<string, Array<{ trabajador: AniversarioLaboral; tipo: 'mensual' | 'anual'; anos: number }>> = {};
+    const mes = mesActual.getMonth() + 1;
+    const anio = mesActual.getFullYear();
+    for (const t of aniversarios) {
+      // Aniversario mensual: ocurre el día de ingreso en cada mes
+      const key = `${anio}-${String(mes).padStart(2, '0')}-${String(t.diaIngreso).padStart(2, '0')}`;
+      if (!map[key]) map[key] = [];
+      // Calcular años de servicio hasta este mes
+      const anosCumplidos = anio - t.anioIngreso - (mes < t.mesIngreso ? 1 : 0);
+      // Aniversario anual: cuando el mes coincide con el mes de ingreso
+      const esAnual = mes === t.mesIngreso && anosCumplidos > 0;
+      map[key].push({
+        trabajador: t,
+        tipo: esAnual ? 'anual' : 'mensual',
+        anos: Math.max(0, anosCumplidos),
+      });
+    }
+    return map;
+  }, [aniversarios, mesActual, mostrarAniversarios]);
 
   function fechaKey(d: Date): string {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -234,13 +280,24 @@ export function CalendarioTributario() {
           <div className="h-3 w-3 rounded-full bg-emerald-600" />
           <span className="text-muted-foreground">Hoy</span>
         </div>
-        <span className="font-bold text-slate-700 ml-2 mr-2 border-l pl-3">Eventos:</span>
-        {Object.entries(TIPO_LABEL).map(([k, label]) => (
-          <div key={k} className="flex items-center gap-1.5">
-            <div className={`h-3 w-3 rounded-sm ${TIPO_COLOR[k]}`} />
-            <span className="text-muted-foreground">{label}</span>
-          </div>
-        ))}
+        <span className="font-bold text-slate-700 ml-2 mr-2 border-l pl-3">Aniversarios:</span>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-sm bg-pink-500" />
+          <span className="text-muted-foreground">Mensual 🎯</span>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <div className="h-3 w-3 rounded-sm bg-fuchsia-600" />
+          <span className="text-muted-foreground">Anual 🎂</span>
+        </div>
+        <Button
+          variant={mostrarAniversarios ? 'default' : 'outline'}
+          size="sm"
+          className="ml-auto h-7 text-xs"
+          onClick={() => setMostrarAniversarios(!mostrarAniversarios)}
+        >
+          <UserCheck className="h-3 w-3 mr-1" />
+          {mostrarAniversarios ? 'Ocultar' : 'Mostrar'} aniversarios ({aniversarios.length})
+        </Button>
       </div>
 
       {/* Feriados del mes visible */}
@@ -295,7 +352,7 @@ export function CalendarioTributario() {
                   {MESES[mesActual.getMonth()]} {mesActual.getFullYear()}
                 </CardTitle>
                 <CardDescription className="text-emerald-100">
-                  {eventos.length} eventos registrados · {feriadosDelMes(mesActual.getFullYear(), mesActual.getMonth()).length} feriado(s) este mes
+                  {eventos.length} eventos · {feriadosDelMes(mesActual.getFullYear(), mesActual.getMonth()).length} feriado(s) · {aniversarios.length} aniversarios laborales
                 </CardDescription>
               </div>
               <div className="flex items-center gap-1">
@@ -398,7 +455,22 @@ export function CalendarioTributario() {
                               {feriado.nombre.length > 16 ? feriado.nombre.substring(0, 16) + '…' : feriado.nombre}
                             </div>
                           )}
-                          {eventosDia.slice(0, feriado ? 2 : 3).map(ev => (
+                          {/* Aniversarios laborales */}
+                          {(aniversariosPorDia[key] || []).slice(0, feriado ? 1 : 2).map((aniv, idx) => {
+                            const color = aniv.tipo === 'anual' ? 'bg-fuchsia-600' : 'bg-pink-500';
+                            const label = aniv.tipo === 'anual' ? `🎂 ${aniv.anos}° año` : '🎯 Ingreso';
+                            return (
+                              <div
+                                key={`aniv-${idx}`}
+                                className={`text-[9px] leading-tight px-1 py-0.5 rounded text-white truncate font-medium ${color}`}
+                                title={`${aniv.trabajador.nombreCompleto} · ${aniv.trabajador.cargo || ''} · Ingresó: ${aniv.trabajador.diaIngreso}/${aniv.trabajador.mesIngreso}/${aniv.trabajador.anioIngreso} · ${aniv.trabajador.empresa}`}
+                              >
+                                {label} {aniv.trabajador.nombreCompleto.split(',')[0]}
+                              </div>
+                            );
+                          })}
+                          {/* Eventos tributarios */}
+                          {eventosDia.slice(0, feriado ? 1 : 2).map(ev => (
                             <div
                               key={ev.id}
                               className={`text-[10px] leading-tight px-1 py-0.5 rounded text-white truncate font-medium ${TIPO_COLOR[ev.tipo] || 'bg-gray-500'}`}
@@ -407,9 +479,9 @@ export function CalendarioTributario() {
                               {TIPO_LABEL[ev.tipo] || ev.tipo}
                             </div>
                           ))}
-                          {eventosDia.length > (feriado ? 2 : 3) && (
+                          {(eventosDia.length + (aniversariosPorDia[key]?.length || 0)) > (feriado ? 3 : 4) && (
                             <div className="text-[10px] text-slate-500 px-1 font-medium">
-                              +{eventosDia.length - (feriado ? 2 : 3)} más
+                              +{(eventosDia.length + (aniversariosPorDia[key]?.length || 0)) - (feriado ? 3 : 4)} más
                             </div>
                           )}
                         </div>
@@ -435,7 +507,7 @@ export function CalendarioTributario() {
               <CardDescription>
                 {feriadoDiaSeleccionado ? 'Feriado nacional' :
                   esDomingoSeleccionado ? 'Domingo (día no laborable)' :
-                  `${eventosDiaSeleccionado.length} evento(s) este día`}
+                  `${eventosDiaSeleccionado.length} evento(s)${diaSeleccionado && aniversariosPorDia[fechaKey(diaSeleccionado)] ? ` · ${aniversariosPorDia[fechaKey(diaSeleccionado)].length} aniversario(s)` : ''} este día`}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -451,6 +523,34 @@ export function CalendarioTributario() {
                   <div className="text-[10px] text-red-700 mt-1">
                     💡 Trabajar este día: recargo del <strong>100%</strong> (pago doble)
                   </div>
+                </div>
+              )}
+
+              {/* Aniversarios laborales del día */}
+              {diaSeleccionado && aniversariosPorDia[fechaKey(diaSeleccionado)] && aniversariosPorDia[fechaKey(diaSeleccionado)].length > 0 && (
+                <div className="rounded-md border border-pink-300 bg-pink-50 p-3 mb-2">
+                  <div className="flex items-center gap-1.5 mb-1">
+                    <Cake className="h-3 w-3 text-pink-700" />
+                    <Badge className="bg-pink-600 text-white text-[10px]">ANIVERSARIO LABORAL</Badge>
+                  </div>
+                  {aniversariosPorDia[fechaKey(diaSeleccionado)].map((aniv, i) => (
+                    <div key={i} className={`rounded p-2 mb-1 ${aniv.tipo === 'anual' ? 'bg-fuchsia-100' : 'bg-pink-100'}`}>
+                      <div className="font-semibold text-xs text-pink-900">
+                        {aniv.tipo === 'anual' ? '🎂 ' : '🎯 '}{aniv.trabajador.nombreCompleto}
+                      </div>
+                      <div className="text-[10px] text-pink-700 mt-0.5">
+                        {aniv.trabajador.cargo && <span>{aniv.trabajador.cargo} · </span>}
+                        {aniv.trabajador.empresa}
+                      </div>
+                      <div className="text-[10px] text-pink-700">
+                        Ingresó: {aniv.trabajador.diaIngreso}/{aniv.trabajador.mesIngreso}/{aniv.trabajador.anioIngreso}
+                        {aniv.tipo === 'anual' && <span className="font-bold"> · {aniv.anos} año(s) de servicio 🎉</span>}
+                      </div>
+                      <div className="text-[10px] text-pink-600 mt-0.5">
+                        Régimen: {aniv.trabajador.regimen}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
 
