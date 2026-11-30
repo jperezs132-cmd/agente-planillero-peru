@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase } from 'lucide-react';
+import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase, ScrollText, Bell } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dashboard } from '@/components/planillero/dashboard';
@@ -16,9 +16,14 @@ import { CalendarioTributario } from '@/components/planillero/calendario-tributa
 import { BeneficiosSociales } from '@/components/planillero/beneficios-sociales';
 import { TRegistroPlame } from '@/components/planillero/tregistro-plame';
 import { Verificadores } from '@/components/planillero/verificadores';
+import { LiquidacionCese } from '@/components/planillero/liquidacion-cese';
+import { CertificadoTrabajo } from '@/components/planillero/certificado-trabajo';
+import { ImportarExcel } from '@/components/planillero/importar-excel';
+import { HistorialComparativo } from '@/components/planillero/historial-comparativo';
+import { AlertasInteligentes } from '@/components/planillero/alertas-inteligentes';
 import { CommandPalette } from '@/components/planillero/command-palette';
 
-type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'cuadro' | 'multiregimen' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores';
+type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'cuadro' | 'multiregimen' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores' | 'liquidacion' | 'certificado' | 'importar' | 'historial' | 'alertas';
 
 const NAV: Array<{ id: Seccion; label: string; icon: any; group: string; desc?: string }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Principal', desc: 'Resumen general' },
@@ -26,11 +31,16 @@ const NAV: Array<{ id: Seccion; label: string; icon: any; group: string; desc?: 
   { id: 'empresas', label: 'Empresas', icon: Building2, group: 'Gestión', desc: 'RUC + razón social' },
   { id: 'trabajadores', label: 'Trabajadores', icon: Users, group: 'Gestión', desc: 'DNI + datos' },
   { id: 'planillas', label: 'Planillas', icon: FileText, group: 'Gestión', desc: 'Generación mensual' },
+  { id: 'liquidacion', label: 'Liquidación por Cese', icon: ScrollText, group: 'Gestión', desc: 'Cálculo al despedir' },
+  { id: 'certificado', label: 'Certificado de Trabajo', icon: FileText, group: 'Gestión', desc: 'Documento legal PDF' },
   { id: 'calculadora', label: 'Calculadora', icon: Calculator, group: 'Herramientas', desc: 'Cálculo individual' },
   { id: 'cuadro', label: 'Cuadro de Cálculos', icon: TableIcon, group: 'Herramientas', desc: 'Tabla completa' },
   { id: 'beneficios', label: 'Beneficios Sociales', icon: Gift, group: 'Herramientas', desc: 'CTS, gratif, vac' },
   { id: 'verificadores', label: 'Verificadores', icon: ShieldCheck, group: 'Herramientas', desc: 'DNI + banco' },
+  { id: 'importar', label: 'Importar Excel', icon: FileSpreadsheet, group: 'Herramientas', desc: 'Carga masiva' },
   { id: 'tregistro', label: 'T-REGISTRO / PLAME', icon: FileSpreadsheet, group: 'Herramientas', desc: 'SUNAT + MTPE' },
+  { id: 'alertas', label: 'Alertas Inteligentes', icon: Bell, group: 'Herramientas', desc: 'Notificaciones' },
+  { id: 'historial', label: 'Historial Comparativo', icon: Calendar, group: 'Referencia', desc: 'Tendencias mensuales' },
   { id: 'normas', label: 'Normas Laborales', icon: BookOpen, group: 'Referencia', desc: '28 normas vigentes' },
   { id: 'calendario', label: 'Calendario Tributario', icon: Calendar, group: 'Referencia', desc: 'Feriados + vencimientos' },
 ];
@@ -254,11 +264,16 @@ export default function Home() {
               )
             )}
             {seccion === 'planillas' && <PlanillasManager />}
+            {seccion === 'liquidacion' && <LiquidacionCese />}
+            {seccion === 'certificado' && <CertificadoTrabajo />}
             {seccion === 'calculadora' && <CalculadoraPlanilla />}
             {seccion === 'cuadro' && <CuadroCalculos />}
             {seccion === 'beneficios' && <BeneficiosSociales />}
             {seccion === 'verificadores' && <Verificadores />}
+            {seccion === 'importar' && <ImportarExcel />}
             {seccion === 'tregistro' && <TRegistroPlame />}
+            {seccion === 'alertas' && <AlertasInteligentes />}
+            {seccion === 'historial' && <HistorialComparativo />}
             {seccion === 'normas' && <NormasLaborales />}
             {seccion === 'calendario' && <CalendarioTributario />}
           </div>
