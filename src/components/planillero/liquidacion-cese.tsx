@@ -260,79 +260,210 @@ export function LiquidacionCese() {
 
   function imprimir() {
     if (!trabajador || !calculo) return;
-    const win = window.open('', '', 'width=900,height=1000');
+    const win = window.open('', '', 'width=850,height=1100');
     if (!win) return;
     const t = trabajador;
     const c = calculo;
+    const nombreTrab = nombreCompleto(t);
+    // Convertir monto a letras (simplificado)
+    function montoLetras(n: number): string {
+      const entero = Math.floor(n);
+      const decimal = Math.round((n - entero) * 100);
+      function conv(num: number): string {
+        if (num === 0) return 'cero';
+        const u = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+        const e = ['diez', 'once', 'doce', 'trece', 'catorce', 'quince', 'dieciseis', 'diecisiete', 'dieciocho', 'diecinueve'];
+        const d = ['', '', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+        const c = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+        if (num < 10) return u[num];
+        if (num < 20) return e[num - 10];
+        if (num < 100) { const dd = Math.floor(num/10), rr = num%10; return rr === 0 ? d[dd] : `${d[dd]} y ${u[rr]}`; }
+        if (num < 1000) { const cc = Math.floor(num/100), rr = num%100; return rr === 0 ? (num===100?'cien':c[cc]) : `${c[cc]} ${conv(rr)}`; }
+        if (num < 1000000) { const mm = Math.floor(num/1000), rr = num%1000; const p = mm===1?'mil':conv(mm)+' mil'; return rr === 0 ? p : `${p} ${conv(rr)}`; }
+        return num.toString();
+      }
+      return `${conv(entero)} con ${String(decimal).padStart(2, '0')}/100`;
+    }
+    const motivoCese = tipoCese === 'renuncia' ? 'RENUNCIA' : tipoCese === 'despido_justo' ? 'DESPIDO JUSTIFICADO' : tipoCese === 'despido_arbitrario' ? 'DESPIDO ARBITRARIO' : tipoCese === 'vencimiento' ? 'VENCIMIENTO DE PLAZO' : 'ACUERDO MUTUO';
+    const fiStr = typeof t.fechaIngreso === 'string' ? t.fechaIngreso.split('T')[0] : new Date(t.fechaIngreso).toISOString().split('T')[0];
+    const fi = new Date(fiStr + 'T00:00:00');
+    const fc = new Date(fechaCese + 'T00:00:00');
+    const diasTotales = Math.floor((fc.getTime() - fi.getTime()) / (1000 * 60 * 60 * 24));
+
     win.document.write(`
-      <html><head><title>Liquidación por Cese - ${nombreCompleto(t)}</title>
+      <html><head><title>Liquidacion de Beneficios Sociales - ${nombreTrab}</title>
       <style>
-        body{font-family:Arial,sans-serif;padding:30px;color:#222}
-        h1{text-align:center;font-size:18px;margin:0 0 5px;color:#0a7d28}
-        h2{text-align:center;font-size:14px;font-weight:normal;margin:0 0 20px;color:#666}
-        .empresa{text-align:center;margin-bottom:20px}
-        .empresa h3{font-size:16px;margin:0 0 2px}
-        .empresa p{font-size:11px;color:#666;margin:0}
-        .datos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px}
-        .datos div{border:1px solid #ddd;padding:8px;border-radius:4px}
-        .datos label{display:block;font-size:10px;color:#666;text-transform:uppercase}
-        .datos strong{font-size:13px}
-        table{width:100%;border-collapse:collapse;margin:10px 0}
-        th,td{padding:8px;text-align:left;border-bottom:1px solid #eee;font-size:12px}
-        th{background:#f5f5f5;font-weight:bold}
-        .right{text-align:right}
-        .total{font-weight:bold;background:#e8f5e9;font-size:14px}
-        .neto{font-weight:bold;font-size:16px;background:#0a7d28;color:white;padding:10px}
-        .firma{margin-top:60px;display:grid;grid-template-columns:1fr 1fr;gap:40px}
-        .firma div{text-align:center;font-size:11px}
-        .linea{border-top:1px solid #333;margin:30px 0 5px}
-        .tipo-cese{background:#fef3c7;padding:5px;border-left:3px solid #f59e0b;font-size:11px;margin:10px 0}
-        .sello{text-align:center;margin-top:20px;color:#999;font-size:10px}
+        @page { margin: 1.5cm; }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Times New Roman', Arial, serif; font-size: 11px; color: #222; padding: 15px; line-height: 1.5; }
+        .doc { width: 100%; max-width: 750px; margin: 0 auto; }
+        .logo { display: inline-block; background: #222; color: white; padding: 5px 15px; border-radius: 15px; font-size: 11px; font-weight: bold; margin-bottom: 10px; }
+        .titulo { text-align: center; font-size: 14px; font-weight: bold; text-decoration: underline; margin: 10px 0 15px; }
+        .seccion { font-size: 12px; font-weight: bold; text-decoration: underline; margin: 15px 0 5px; color: #333; }
+        table { width: 100%; border-collapse: collapse; margin: 5px 0; }
+        td { padding: 3px 6px; font-size: 11px; border: 1px solid #ccc; }
+        .label-cell { font-weight: bold; width: 200px; background: #f5f5f5; }
+        .value-cell { font-weight: bold; }
+        .right { text-align: right; }
+        .center { text-align: center; }
+        .calc-table td { border: 1px solid #999; }
+        .calc-table .factor { width: 50px; text-align: center; }
+        .calc-table .multi { width: 20px; text-align: center; }
+        .calc-table .base { width: 100px; text-align: right; }
+        .calc-table .equals { width: 20px; text-align: center; }
+        .calc-table .result { width: 100px; text-align: right; font-weight: bold; }
+        .recuadro { display: inline-block; border: 1px solid #333; padding: 2px 8px; font-weight: bold; }
+        .total-box { border: 2px solid #333; padding: 5px 10px; text-align: right; font-weight: bold; font-size: 12px; margin: 5px 0; }
+        .gran-total { border: 3px double #333; padding: 8px; text-align: right; font-weight: bold; font-size: 14px; margin: 10px 0; background: #f0f0f0; }
+        .conformidad { margin: 20px 0; text-align: justify; font-size: 11px; line-height: 1.8; }
+        .lugar-fecha { margin: 15px 0; font-size: 11px; }
+        .firmas { margin-top: 40px; display: flex; justify-content: space-between; padding: 0 30px; }
+        .firma-box { width: 250px; text-align: center; }
+        .firma-line { border-top: 1px solid #333; margin-top: 40px; padding-top: 5px; font-size: 10px; font-weight: bold; }
+        .sello { text-align: center; margin-top: 15px; font-size: 9px; color: #999; }
+        .subseccion { font-weight: bold; font-size: 11px; margin: 8px 0 3px; }
+        .pendiente { font-size: 10px; margin: 3px 0; }
       </style></head><body>
-      <h1>LIQUIDACIÓN DE BENEFICIOS SOCIALES</h1>
-      <h2>Por Cese de Trabajador</h2>
-      <div class="empresa">
-        <h3>${t.empresa.razonSocial}</h3>
-        <p>RUC: ${t.empresa.ruc} · Régimen: ${t.empresa.regimen}</p>
+      <div class="doc">
+
+        <div class="logo">${t.empresa.razonSocial}</div>
+
+        <div class="titulo">"LIQUIDACION DE BENEFICIOS SOCIALES"</div>
+
+        <!-- I. DATOS GENERALES -->
+        <div class="seccion">I. DATOS GENERALES DEL TRABAJADOR</div>
+        <table>
+          <tr><td class="label-cell">Apellidos y Nombres :</td><td class="value-cell">${nombreTrab}</td></tr>
+          <tr><td class="label-cell">DNI :</td><td class="value-cell">${t.dni}</td></tr>
+          <tr><td class="label-cell">Cargo :</td><td class="value-cell">${t.cargo || '-'}</td></tr>
+          <tr><td class="label-cell">Fecha de ingreso :</td><td class="value-cell">${fi.toLocaleDateString('es-PE')}</td></tr>
+          <tr><td class="label-cell">Fecha de cese :</td><td class="value-cell">${fc.toLocaleDateString('es-PE')}</td></tr>
+          <tr><td class="label-cell">Motivo de cese :</td><td class="value-cell">${motivoCese}</td></tr>
+          <tr><td class="label-cell">Remuneracion mensual :</td><td class="value-cell">S/ ${c.sueldo.toFixed(2)}</td></tr>
+          <tr><td class="label-cell">Tiempo de servicio :</td><td class="value-cell">${c.anosServicio} Año, ${c.mesesServicio % 12} Meses, 0 Días</td></tr>
+          <tr><td class="label-cell">- En días :</td><td class="value-cell">${diasTotales}</td></tr>
+        </table>
+
+        <!-- II. CTS -->
+        <div class="seccion">II. COMPENSACION POR TIEMPO DE SERVICIOS (C.T.S.) - [ ${c.mesesCTS * 30 + Math.max(0, c.diasCTS)} días ]</div>
+        <div class="subseccion">Remuneracion computable:</div>
+        <table>
+          <tr><td class="label-cell">Sueldo Basico :</td><td class="right">S/ ${c.sueldo.toFixed(2)}</td></tr>
+          <tr><td class="label-cell">Asignacion Familiar :</td><td class="right">${c.asigFam > 0 ? 'S/ ' + c.asigFam.toFixed(2) : '-'}</td></tr>
+          <tr><td class="label-cell">Gratificacion Ordinaria (1/6) :</td><td class="right">S/ ${c.unSextoGratif.toFixed(2)}</td></tr>
+          <tr><td class="label-cell">Total computable :</td><td class="right"><span class="recuadro">S/ ${c.remuneracionComputableCTS.toFixed(2)}</span></td></tr>
+        </table>
+        <div class="pendiente">PERIODO PENDIENTE: del ${new Date(c.mesesCTS > 0 ? fi.getFullYear() : fi).toLocaleDateString('es-PE')} al ${fc.toLocaleDateString('es-PE')}</div>
+        <table class="calc-table">
+          <tr><td>Por los meses</td><td class="factor">${c.mesesCTS}</td><td class="multi">x</td><td class="base">${c.remuneracionComputableCTS.toFixed(2)}</td><td class="equals">=</td><td class="result">S/ ${c.ctsMeses.toFixed(2)}</td></tr>
+          <tr><td>Por los días</td><td class="factor">${Math.max(0, c.diasCTS)}</td><td class="multi">x</td><td class="base">${c.remuneracionComputableCTS.toFixed(2)}</td><td class="equals">=</td><td class="result">S/ ${c.ctsDias.toFixed(2)}</td></tr>
+        </table>
+        <div class="total-box">Total CTS por pagar: S/ ${c.ctsTrunca.toFixed(2)}</div>
+
+        <!-- III. VACACIONES -->
+        <div class="seccion">III. VACACIONES - [ Vencidas 0 años | Truncas ${c.mesesVac} Meses ${Math.max(0, c.diasVac)} días ]</div>
+        <div class="subseccion">Remuneracion computable:</div>
+        <table>
+          <tr><td class="label-cell">Sueldo Basico :</td><td class="right">S/ ${c.sueldo.toFixed(2)}</td></tr>
+          <tr><td class="label-cell">Asignacion Familiar :</td><td class="right">${c.asigFam > 0 ? 'S/ ' + c.asigFam.toFixed(2) : '-'}</td></tr>
+          <tr><td class="label-cell">Total computable :</td><td class="right"><span class="recuadro">S/ ${c.remuneracionComputable.toFixed(2)}</span></td></tr>
+        </table>
+        <table class="calc-table">
+          <tr><td>Vacaciones vencidas (años)</td><td class="factor">0</td><td class="multi">x</td><td class="base">${c.remuneracionComputable.toFixed(2)}</td><td class="equals">=</td><td class="result">S/ 0.00</td></tr>
+          <tr><td>Vacaciones truncas (meses)</td><td class="factor">${c.mesesVac}</td><td class="multi">x</td><td class="base">${c.remuneracionComputable.toFixed(2)}</td><td class="equals">=</td><td class="result">S/ ${c.vacMeses.toFixed(2)}</td></tr>
+          <tr><td>Vacaciones truncas (días)</td><td class="factor">${Math.max(0, c.diasVac)}</td><td class="multi">x</td><td class="base">${c.remuneracionComputable.toFixed(2)}</td><td class="equals">=</td><td class="result">S/ ${c.vacDias.toFixed(2)}</td></tr>
+        </table>
+        <div class="total-box">Total Vacaciones por pagar: S/ ${c.vacTruncas.toFixed(2)}</div>
+
+        <!-- IV. GRATIFICACIONES -->
+        <div class="seccion">IV. GRATIFICACIONES - [ ${c.mesesCompletosSemestre} meses completos ]</div>
+        <div class="subseccion">Remuneracion computable:</div>
+        <table>
+          <tr><td class="label-cell">Sueldo Basico :</td><td class="right">S/ ${c.sueldo.toFixed(2)}</td></tr>
+          <tr><td class="label-cell">Asignacion Familiar :</td><td class="right">${c.asigFam > 0 ? 'S/ ' + c.asigFam.toFixed(2) : '-'}</td></tr>
+          <tr><td class="label-cell">Total computable :</td><td class="right"><span class="recuadro">S/ ${c.remuneracionComputable.toFixed(2)}</span></td></tr>
+        </table>
+        <table class="calc-table">
+          <tr><td>Gratificaciones truncas (meses)</td><td class="factor">${c.mesesCompletosSemestre}</td><td class="multi">x</td><td class="base">${(c.remuneracionComputable / 6).toFixed(2)}</td><td class="equals">=</td><td class="result">S/ ${c.gratifTruncaBase.toFixed(2)}</td></tr>
+        </table>
+        <table>
+          <tr><td>Bonificacion Proporcional Por: Esalud</td><td class="right">9.00%</td><td class="equals">=</td><td class="result">S/ ${c.bonifExtraordinaria.toFixed(2)}</td></tr>
+        </table>
+        <div class="total-box">Total Gratificaciones por pagar: S/ ${c.gratifTrunca.toFixed(2)}</div>
+
+        ${c.indemnizacion > 0 ? `
+        <!-- V. INDEMNIZACION -->
+        <div class="seccion">V. INDEMNIZACION POR DESPIDO ARBITRARIO</div>
+        <table class="calc-table">
+          <tr><td>Art. 34 LPCL (1.5 x RC x años)</td><td class="factor">1.5 x ${c.anosServicio}</td><td class="multi">x</td><td class="base">${c.remuneracionComputable.toFixed(2)}</td><td class="equals">=</td><td class="result">S/ ${c.indemnizacion.toFixed(2)}</td></tr>
+        </table>
+        <div class="total-box">Total Indemnizacion: S/ ${c.indemnizacion.toFixed(2)}</div>
+        ` : ''}
+
+        <!-- DESCUENTOS -->
+        <div class="seccion">${c.indemnizacion > 0 ? 'VI' : 'V'}. DESCUENTOS</div>
+        <table>
+          <tr><td class="label-cell">Remuneracion dias trabajados :</td><td class="right">S/ ${c.remuneracionDiasMes.toFixed(2)}</td></tr>
+        </table>
+
+        ${t.regimenPension === 'afp' ? `
+        <div class="subseccion">FONDO DE PENSIONES - ${t.afp || 'AFP'}</div>
+        <table class="calc-table">
+          <tr><td>Fondo</td><td class="factor">10.00%</td><td class="multi">=</td><td class="result">S/ ${c.descuentoAFP.toFixed(2)}</td></tr>
+          <tr><td>Seguro (Prima)</td><td class="factor">1.37%</td><td class="multi">=</td><td class="result">S/ ${(c.descuentoAFP * 0.137).toFixed(2)}</td></tr>
+          <tr><td>Comision</td><td class="factor">${t.afp === 'Integra' ? '1.55%' : t.afp === 'Habitat' ? '1.47%' : t.afp === 'Prima' ? '1.60%' : '1.69%'}</td><td class="multi">=</td><td class="result">S/ ${(c.descuentoAFP * (t.afp === 'Integra' ? 0.155 : t.afp === 'Habitat' ? 0.147 : t.afp === 'Prima' ? 0.160 : 0.169)).toFixed(2)}</td></tr>
+          <tr><td>ONP</td><td class="factor">0.00%</td><td class="multi">=</td><td class="result">S/ 0.00</td></tr>
+          <tr><td colspan="3" class="label-cell">Subtotal :</td><td class="result"><span class="recuadro">S/ ${(c.descuentoAFP + c.descuentoAFP * 0.137 + c.descuentoAFP * (t.afp === 'Integra' ? 0.155 : t.afp === 'Habitat' ? 0.147 : t.afp === 'Prima' ? 0.160 : 0.169)).toFixed(2)}</span></td></tr>
+        </table>
+        ` : t.regimenPension === 'onp' ? `
+        <div class="subseccion">SISTEMA NACIONAL DE PENSIONES (ONP)</div>
+        <table class="calc-table">
+          <tr><td>ONP</td><td class="factor">13.00%</td><td class="multi">=</td><td class="result">S/ ${c.descuentoONP.toFixed(2)}</td></tr>
+          <tr><td colspan="3" class="label-cell">Subtotal :</td><td class="result"><span class="recuadro">S/ ${c.descuentoONP.toFixed(2)}</span></td></tr>
+        </table>
+        ` : ''}
+
+        <table>
+          <tr><td class="label-cell">RETENCION QUINTA CATEGORIA :</td><td class="right"><span class="recuadro">S/ ${c.quintaCategoria.toFixed(2)}</span></td></tr>
+        </table>
+        <div class="total-box">Total descuentos: S/ ${c.totalDescuentos.toFixed(2)}</div>
+
+        <!-- TOTAL -->
+        <div class="gran-total">
+          Total Liquidacion por beneficios sociales: S/ ${c.netoPagar.toFixed(2)}
+        </div>
+
+        <!-- CONFORMIDAD -->
+        <div class="conformidad">
+          Recibi de ${t.empresa.razonSocial} la suma de <strong>${montoLetras(c.netoPagar)} Soles</strong>,
+          por concepto de la liquidacion por beneficios sociales a la fecha de mi cese,
+          encontrandose conforme por lo que firmo la presente liquidacion en señal de conformidad.
+        </div>
+
+        <div class="lugar-fecha">
+          ${t.empresa.direccion ? t.empresa.direccion.split(',').pop()?.trim() || 'Lima' : 'Lima'},
+          ${fc.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+        </div>
+
+        <!-- FIRMAS -->
+        <div class="firmas">
+          <div class="firma-box">
+            <div class="firma-line">FIRMA DEL EMPLEADOR</div>
+            <div style="font-size:9px;color:#666;margin-top:3px">${t.empresa.representante || ''}<br>${t.empresa.razonSocial}<br>RUC: ${t.empresa.ruc}</div>
+          </div>
+          <div class="firma-box">
+            <div class="firma-line">${nombreTrab}</div>
+            <div style="font-size:9px;color:#666;margin-top:3px">DNI: ${t.dni}<br>TRABAJADOR</div>
+          </div>
+        </div>
+
+        <div class="sello">
+          Documento generado por Agente Planillero Peru · ${new Date().toLocaleDateString('es-PE')}<br>
+          Conforme al D.S. 001-97-TR (TUO CTS), Ley 27735, D.S. 012-2021-TR, Art. 34 LPCL<br>
+          Pago dentro de las 48 horas siguientes al cese (Art. 40 TUO CTS)
+        </div>
+
       </div>
-      <div class="datos">
-        <div><label>Trabajador</label><strong>${nombreCompleto(t)}</strong></div>
-        <div><label>DNI</label><strong>${t.dni}</strong></div>
-        <div><label>Cargo</label><strong>${t.cargo || '-'}</strong></div>
-        <div><label>Fecha de Ingreso</label><strong>${new Date(t.fechaIngreso).toLocaleDateString('es-PE')}</strong></div>
-        <div><label>Fecha de Cese</label><strong>${new Date(fechaCese).toLocaleDateString('es-PE')}</strong></div>
-        <div><label>Tiempo de Servicio</label><strong>${c.anosServicio} año(s), ${c.mesesServicio % 12} mes(es)</strong></div>
-        <div><label>Remuneración Mensual</label><strong>S/ ${c.sueldo.toFixed(2)}</strong></div>
-        <div><label>Asignación Familiar</label><strong>S/ ${c.asigFam.toFixed(2)}</strong></div>
-      </div>
-      <div class="tipo-cese">
-        <strong>Tipo de Cese:</strong> ${
-          tipoCese === 'renuncia' ? 'Renuncia voluntaria' :
-          tipoCese === 'despido_justo' ? 'Despido por causa justa' :
-          tipoCese === 'despido_arbitrario' ? 'Despido arbitrario (genera indemnización)' :
-          tipoCese === 'vencimiento' ? 'Vencimiento de plazo determinado' : 'Acuerdo mutuo'
-        }
-      </div>
-      <table>
-        <tr><th>Concepto</th><th>Cálculo</th><th class="right">Monto (S/)</th></tr>
-        <tr><td>Remuneración días trabajados del mes</td><td>${c.diasMesCese} días × S/ ${c.remuneracionDiaria.toFixed(2)}</td><td class="right">${c.remuneracionDiasMes.toFixed(2)}</td></tr>
-        <tr><td>CTS trunca</td><td>${c.diasDesdeUltimoDeposito} días desde último depósito</td><td class="right">${c.ctsTrunca.toFixed(2)}</td></tr>
-        <tr><td>Gratificación trunca</td><td>${c.mesesSemestreActual} meses × S/ ${(c.sueldo / 6).toFixed(2)}</td><td class="right">${c.gratifTrunca.toFixed(2)}</td></tr>
-        <tr><td>Vacaciones truncas</td><td>${c.diasVacTruncas.toFixed(2)} días</td><td class="right">${c.vacTruncas.toFixed(2)}</td></tr>
-        ${c.indemnizacion > 0 ? `<tr style="background:#fef3c7"><td>Indemnización despido arbitrario (Art. 34 LPCL)</td><td>1.5 × ${c.sueldo.toFixed(2)} × ${c.anosServicio} años</td><td class="right">${c.indemnizacion.toFixed(2)}</td></tr>` : ''}
-        <tr class="total"><td colspan="2">TOTAL BRUTO</td><td class="right">${c.total.toFixed(2)}</td></tr>
-        <tr><td colspan="2">(-) Adelantos / otros descuentos</td><td class="right">${c.adelantos.toFixed(2)}</td></tr>
-        <tr class="neto"><td colspan="2">NETO A PAGAR</td><td class="right">S/ ${c.netoPagar.toFixed(2)}</td></tr>
-      </table>
-      <p style="font-size:11px;color:#666;margin:15px 0">
-        La liquidación se realiza conforme a las normas laborales peruanas vigentes (D.S. 001-97-TR TUO LPCL, D.L. 728, Ley 27735, D.S. 001-97-TR TUO CTS).
-        El pago debe efectuarse dentro de las 48 horas siguientes al cese (Art. 40 TUO CTS).
-      </p>
-      <div class="firma">
-        <div><div class="linea"></div>EMPLEADOR<br>${t.empresa.razonSocial}</div>
-        <div><div class="linea"></div>TRABAJADOR<br>${nombreCompleto(t)}<br>DNI: ${t.dni}</div>
-      </div>
-      <div class="sello">Documento generado por Agente Planillero Perú · ${new Date().toLocaleDateString('es-PE')}</div>
       </body></html>
     `);
     win.document.close();
