@@ -14,7 +14,9 @@ import { FileText, Printer, User, Calendar, Calculator, AlertTriangle, CheckCirc
 
 interface TrabajadorInfo {
   id: string;
-  nombreCompleto: string;
+  nombres: string;
+  apellidoPaterno: string;
+  apellidoMaterno: string;
   dni: string;
   cargo: string | null;
   remuneracion: number;
@@ -24,6 +26,10 @@ interface TrabajadorInfo {
   asignacionFamiliar: boolean;
   hijos: number;
   empresa: { razonSocial: string; ruc: string; regimen: string };
+}
+
+function nombreCompleto(t: TrabajadorInfo): string {
+  return `${t.apellidoPaterno} ${t.apellidoMaterno}, ${t.nombres}`.trim();
 }
 
 export function LiquidacionCese() {
@@ -45,72 +51,210 @@ export function LiquidacionCese() {
 
   const trabajador = trabajadores.find(t => t.id === trabSeleccionado);
 
-  // Cálculo de liquidación
+  // Cálculo de liquidación conforme a normativa peruana vigente
+  // Fuentes: D.S. 001-97-TR (CTS), Ley 27735 (Gratificaciones), D.S. 012-2021-TR (Vacaciones), Art. 34 LPCL (Indemnización)
   const calculo = useMemo(() => {
     if (!trabajador) return null;
-    const fi = new Date(trabajador.fechaIngreso);
-    const fc = new Date(fechaCese);
-    if (fc < fi) return null;
+    // Parsear fechas de forma segura (manejar tanto ISO como date strings)
+    const fiStr = typeof trabajador.fechaIngreso === 'string' ? trabajador.fechaIngreso.split('T')[0] : new Date(trabajador.fechaIngreso).toISOString().split('T')[0];
+    const fi = new Date(fiStr + 'T00:00:00');
+    const fc = new Date(fechaCese + 'T00:00:00');
+    if (isNaN(fi.getTime()) || isNaN(fc.getTime()) || fc < fi) return null;
 
-    // Calcular tiempo de servicio
-    const anosServicio = fc.getFullYear() - fi.getFullYear();
-    const mesesServicio = (fc.getFullYear() - fi.getFullYear()) * 12 + (fc.getMonth() - fi.getMonth());
-    const diasMesCese = fc.getDate();
-    const diasDelMes = new Date(fc.getFullYear(), fc.getMonth() + 1, 0).getDate();
+    // === TIEMPO DE SERVICIO ===
+    let anosServicio = fc.getFullYear() - fi.getFullYear();
+    let mesesServicio = (fc.getFullYear() - fi.getFullYear()) * 12 + (fc.getMonth() - fi.getMonth());
+    if (fc.getDate() < fi.getDate()) {
+      mesesServicio--;
+      if (mesesServicio < 0) { anosServicio--; mesesServicio += 12; }
+    }
+    anosServicio = Math.floor(mesesServicio / 12);
 
-    // Días para CTS (acumulados desde el último depósito semestral: mayo o noviembre)
-    const mesCese = fc.getMonth() + 1;
-    const ultimoDepositoCTS = mesCese <= 5 ? new Date(fc.getFullYear(), 4, 15) : new Date(fc.getFullYear(), 10, 15);
-    const diasDesdeUltimoDeposito = Math.floor((fc.getTime() - ultimoDepositoCTS.getTime()) / (1000 * 60 * 60 * 24));
-
-    // Remuneración
+    // === REMUNERACIÓN COMPUTABLE (RC) ===
+    // RC = sueldo básico + asignación familiar (NO incluye gratif, CTS, ni horas extras que no sean regulares)
     const sueldo = trabajador.remuneracion;
-    const asigFam = trabajador.asignacionFamiliar ? 123 : 0; // 10% RMV
-    const remuneracionTotal = sueldo + asigFam;
+    const asigFam = trabajador.asignacionFamiliar ? 123 : 0; // 10% RMV vigente
+    const remuneracionComputable = sueldo + asigFam;
 
-    // 1. Días laborados del mes de cese
+    // ============================================================
+    // 1. REMUNERACIÓN DE DÍAS TRABAJADOS DEL MES DE CESE
+    // Fórmula: (Sueldo / 30) × días trabajados
+    // NOTA: Los días se cuentan desde el 1 hasta el día del cese
+    // ============================================================
+    const diasMesCese = fc.getDate();
     const remuneracionDiaria = sueldo / 30;
     const remuneracionDiasMes = Math.round(remuneracionDiaria * diasMesCese * 100) / 100;
 
-    // 2. CTS trunca
-    // CTS = (remuneración + asig + 1/6 gratif) / 360 × días desde último depósito
-    const gratifAportable = sueldo / 6; // 1/6 de remuneración
-    const baseCTS = remuneracionTotal + gratifAportable;
-    const ctsTrunca = Math.round((baseCTS / 360) * diasDesdeUltimoDeposito * 100) / 100;
+    // ============================================================
+    // 2. CTS TRUNCA
+    // Base legal: D.S. 001-97-TR (TUO Ley de CTS), Art. 5 y 7
+    // Fórmula oficial:
+    //   CTS = (RC ÷ 12 × meses completos) + (RC ÷ 360 × días adicionales)
+    // Donde RC = sueldo + asig. familiar + 1/6 de gratificación
+    // NOTA: El 1/6 de gratificación se incluye en la base de CTS
+    // ============================================================
 
-    // 3. Gratificación trunca
-    // Gratif semestral: enero-junio (paga julio) o julio-diciembre (paga diciembre)
-    const mesesSemestreActual = mesCese <= 6 ? mesCese : mesCese - 6;
-    const gratifCompleta = sueldo + (sueldo / 6); // 1 sueldo + 1/6
-    const gratifTrunca = Math.round((gratifCompleta / 6) * mesesSemestreActual * 100) / 100;
+    // Calcular último depósito de CTS (15 mayo o 15 noviembre)
+    // Regla: si el cese es ANTES del 15 del mes de depósito, el último depósito es el anterior
+    const mesCese = fc.getMonth() + 1; // 1-12
+    let ultimoDepositoCTS: Date;
+    if (mesCese <= 4 || (mesCese === 5 && fc.getDate() < 15)) {
+      // Antes del 15 de mayo → último depósito fue 15 de noviembre del año anterior
+      ultimoDepositoCTS = new Date(fc.getFullYear() - 1, 10, 15);
+    } else if (mesCese <= 10 || (mesCese === 11 && fc.getDate() < 15)) {
+      // Entre 15 mayo y 14 noviembre → último depósito fue 15 de mayo
+      ultimoDepositoCTS = new Date(fc.getFullYear(), 4, 15);
+    } else {
+      // Desde 15 noviembre → último depósito fue 15 de noviembre
+      ultimoDepositoCTS = new Date(fc.getFullYear(), 10, 15);
+    }
 
-    // 4. Vacaciones truncas
-    // Vacaciones: 30 días por año. Truncas = meses trabajados / 12 × 30 días
-    const mesesPeriodoActual = (fc.getMonth() - fi.getMonth() + 12) % 12;
-    const diasVacTruncas = Math.round((mesesPeriodoActual / 12) * 30 * 100) / 100;
-    const vacTruncas = Math.round(remuneracionDiaria * diasVacTruncas * 100) / 100;
+    // Calcular meses completos y días adicionales desde último depósito
+    const periodoInicioCTS = new Date(ultimoDepositoCTS);
+    periodoInicioCTS.setDate(periodoInicioCTS.getDate() + 1); // día siguiente al depósito
 
-    // 5. Indemnización por despido arbitrario (solo si aplica)
-    // Art. 34 LPCL: 1.5 remuneraciones por año, fracción prorrateada, tope 12 remuneraciones
+    let mesesCTS = (fc.getFullYear() - periodoInicioCTS.getFullYear()) * 12 + (fc.getMonth() - periodoInicioCTS.getMonth());
+    let diasCTS = fc.getDate() - periodoInicioCTS.getDate();
+    if (diasCTS < 0) {
+      mesesCTS--;
+      const diasMesAnterior = new Date(fc.getFullYear(), fc.getMonth(), 0).getDate();
+      diasCTS += diasMesAnterior;
+    }
+    if (mesesCTS < 0) mesesCTS = 0;
+    const diasDesdeUltimoDeposito = mesesCTS * 30 + Math.max(0, diasCTS);
+
+    // Base CTS = RC + 1/6 de gratificación
+    // El 1/6 de gratificación = (sueldo + asig) / 6 (un sexto de la remuneración computable)
+    const unSextoGratif = remuneracionComputable / 6;
+    const remuneracionComputableCTS = remuneracionComputable + unSextoGratif;
+
+    // CTS trunca = (RC_CTS / 12 × meses completos) + (RC_CTS / 360 × días adicionales)
+    const ctsMeses = Math.round((remuneracionComputableCTS / 12) * mesesCTS * 100) / 100;
+    const ctsDias = Math.round((remuneracionComputableCTS / 360) * Math.max(0, diasCTS) * 100) / 100;
+    const ctsTrunca = Math.round((ctsMeses + ctsDias) * 100) / 100;
+
+    // ============================================================
+    // 3. GRATIFICACIÓN TRUNCA + BONIFICACIÓN EXTRAORDINARIA
+    // Base legal: Ley 27735, D.S. 005-2002-TR
+    // Fórmula oficial:
+    //   Gratif trunca = (RC ÷ 6) × meses calendario completos del semestre
+    //   Bonificación extraordinaria = Gratif trunca × 9% (EsSalud) o 6.75% (EPS)
+    //   Total = Gratif trunca + Bonificación
+    // NOTA: Solo cuentan meses CALENDARIO COMPLETOS (del día 1 al último día del mes)
+    // Semestres: enero-junio (paga julio) | julio-diciembre (paga diciembre)
+    // ============================================================
+
+    // Determinar semestre: si cese en enero-junio → semestre 1, julio-diciembre → semestre 2
+    const semestre = mesCese <= 6 ? 1 : 2;
+
+    // Calcular meses calendario completos del semestre actual
+    // Un mes es completo si se trabajó del día 1 al último día del mes
+    let mesesCompletosSemestre = 0;
+    const inicioSemestre = semestre === 1 ? new Date(fc.getFullYear(), 0, 1) : new Date(fc.getFullYear(), 6, 1);
+    for (let fecha = new Date(inicioSemestre); fecha <= fc; fecha.setMonth(fecha.getMonth() + 1)) {
+      const mesIter = fecha.getMonth();
+      const anioIter = fecha.getFullYear();
+      // Verificar si ese mes fue completo: ingresó antes o el día 1 del mes Y cese después del último día
+      const ultimoDiaMes = new Date(anioIter, mesIter + 1, 0).getDate();
+      const ingresoAntesInicio = fi <= new Date(anioIter, mesIter, 1);
+      const ceseDespuesFin = fc >= new Date(anioIter, mesIter + 1, 0);
+      if (ingresoAntesInicio && ceseDespuesFin) {
+        mesesCompletosSemestre++;
+      }
+    }
+
+    // Gratificación trunca = (RC ÷ 6) × meses completos
+    const gratifTruncaBase = Math.round((remuneracionComputable / 6) * mesesCompletosSemestre * 100) / 100;
+
+    // Bonificación extraordinaria 9% (EsSalud) — se calcula SOBRE la gratificación trunca
+    const bonifExtraordinaria = Math.round(gratifTruncaBase * 0.09 * 100) / 100;
+    const gratifTrunca = Math.round((gratifTruncaBase + bonifExtraordinaria) * 100) / 100;
+
+    // ============================================================
+    // 4. VACACIONES TRUNCAS
+    // Base legal: D.S. 012-2021-TR (TUO Ley de Vacaciones), Art. 12
+    // Fórmula oficial:
+    //   Vacaciones truncas = (RC ÷ 12 × meses completos) + (RC ÷ 360 × días adicionales)
+    // Donde RC = sueldo + asignación familiar (NO incluye 1/6 de gratif)
+    // NOTA: 30 días de vacaciones por cada año completo (360 días)
+    // ============================================================
+
+    // Calcular desde el último aniversario (o fecha de ingreso si < 1 año)
+    const ultimoAniversario = new Date(fi.getFullYear() + Math.floor((mesesServicio) / 12), fi.getMonth(), fi.getDate());
+    if (ultimoAniversario > fc) {
+      ultimoAniversario.setFullYear(ultimoAniversario.getFullYear() - 1);
+    }
+
+    // Meses completos desde último aniversario
+    let mesesVac = (fc.getFullYear() - ultimoAniversario.getFullYear()) * 12 + (fc.getMonth() - ultimoAniversario.getMonth());
+    let diasVac = fc.getDate() - ultimoAniversario.getDate();
+    if (diasVac < 0) {
+      mesesVac--;
+      const diasMesAnteriorVac = new Date(fc.getFullYear(), fc.getMonth(), 0).getDate();
+      diasVac += diasMesAnteriorVac;
+    }
+    if (mesesVac < 0) mesesVac = 0;
+
+    // Días de vacaciones que le corresponden = meses × 30/12 + días × 30/360
+    const diasVacCorrespondientes = Math.round((mesesVac * 30 / 12 + Math.max(0, diasVac) * 30 / 360) * 100) / 100;
+
+    // Vacaciones truncas = (RC / 12 × meses) + (RC / 360 × días)
+    const vacMeses = Math.round((remuneracionComputable / 12) * mesesVac * 100) / 100;
+    const vacDias = Math.round((remuneracionComputable / 360) * Math.max(0, diasVac) * 100) / 100;
+    const vacTruncas = Math.round((vacMeses + vacDias) * 100) / 100;
+
+    // ============================================================
+    // 5. INDEMNIZACIÓN POR DESPIDO ARBITRARIO
+    // Base legal: Art. 34 LPCL (D.S. 001-97-TR TUO LPCL)
+    // Fórmula: 1.5 × remuneración computable × años de servicio
+    // Tope: 12 remuneraciones mensuales
+    // NOTA: La remuneración para este cálculo es la COMPUTABLE (sueldo + asig. familiar)
+    // ============================================================
     let indemnizacion = 0;
     if (tipoCese === 'despido_arbitrario') {
-      indemnizacion = Math.min(1.5 * sueldo * anosServicio, 12 * sueldo);
+      indemnizacion = Math.min(1.5 * remuneracionComputable * anosServicio, 12 * remuneracionComputable);
       indemnizacion = Math.round(indemnizacion * 100) / 100;
     }
 
-    // Total liquidación
+    // ============================================================
+    // NOTA SOBRE AFP EN LIQUIDACIÓN
+    // Los beneficios sociales (CTS, gratificación, vacaciones truncas) NO están
+    // afectos a descuento de AFP. Solo se retiene AFP sobre la remuneración
+    // de los días trabajados del mes de cese.
+    // Base legal: Art. 9 Ley 25897 (SPP) — aportes solo sobre remuneraciones
+    // ============================================================
+
+    // AFP sobre días trabajados del mes (si el trabajador está en AFP)
+    const descuentoAFP = trabajador.regimenPension === 'afp' ? Math.round(remuneracionDiasMes * 0.10 * 100) / 100 : 0;
+    const descuentoONP = trabajador.regimenPension === 'onp' ? Math.round(remuneracionDiasMes * 0.13 * 100) / 100 : 0;
+    // Quinta categoría sobre días trabajados (si corresponde)
+    const quintaCategoria = 0; // Simplificación: se calcula aparte
+
+    // Total liquidación (beneficios sociales + remuneración días)
     const total = Math.round((remuneracionDiasMes + ctsTrunca + gratifTrunca + vacTruncas + indemnizacion) * 100) / 100;
 
-    // Descuentos pendientes (adelantos, etc.) — simplificación: 0
-    const adelantos = 0;
-    const netoPagar = Math.round((total - adelantos) * 100) / 100;
+    // Descuentos: AFP/ONP solo sobre remuneración de días trabajados (NO sobre beneficios)
+    const totalDescuentos = Math.round((descuentoAFP + descuentoONP + quintaCategoria) * 100) / 100;
+    const netoPagar = Math.round((total - totalDescuentos) * 100) / 100;
 
     return {
-      anosServicio, mesesServicio, diasMesCese, diasDelMes,
-      diasDesdeUltimoDeposito, mesesSemestreActual, mesesPeriodoActual, diasVacTruncas,
-      sueldo, asigFam, remuneracionTotal, remuneracionDiaria,
-      remuneracionDiasMes, ctsTrunca, gratifTrunca, vacTruncas, indemnizacion,
-      total, adelantos, netoPagar,
+      // Tiempo de servicio
+      anosServicio, mesesServicio, diasMesCese,
+      diasDesdeUltimoDeposito, mesesCTS, diasCTS,
+      mesesCompletosSemestre, semestre,
+      mesesVac, diasVac, diasVacCorrespondientes,
+      // Remuneración
+      sueldo, asigFam, remuneracionComputable, unSextoGratif, remuneracionComputableCTS,
+      // Conceptos
+      remuneracionDiasMes,
+      ctsMeses, ctsDias, ctsTrunca,
+      gratifTruncaBase, bonifExtraordinaria, gratifTrunca,
+      vacMeses, vacDias, vacTruncas,
+      indemnizacion,
+      // Descuentos (solo sobre remuneración de días, NO sobre beneficios sociales)
+      descuentoAFP, descuentoONP, quintaCategoria, totalDescuentos,
+      // Total
+      total, netoPagar,
     };
   }, [trabajador, fechaCese, tipoCese]);
 
@@ -121,7 +265,7 @@ export function LiquidacionCese() {
     const t = trabajador;
     const c = calculo;
     win.document.write(`
-      <html><head><title>Liquidación por Cese - ${t.nombreCompleto}</title>
+      <html><head><title>Liquidación por Cese - ${nombreCompleto(t)}</title>
       <style>
         body{font-family:Arial,sans-serif;padding:30px;color:#222}
         h1{text-align:center;font-size:18px;margin:0 0 5px;color:#0a7d28}
@@ -152,7 +296,7 @@ export function LiquidacionCese() {
         <p>RUC: ${t.empresa.ruc} · Régimen: ${t.empresa.regimen}</p>
       </div>
       <div class="datos">
-        <div><label>Trabajador</label><strong>${t.nombreCompleto}</strong></div>
+        <div><label>Trabajador</label><strong>${nombreCompleto(t)}</strong></div>
         <div><label>DNI</label><strong>${t.dni}</strong></div>
         <div><label>Cargo</label><strong>${t.cargo || '-'}</strong></div>
         <div><label>Fecha de Ingreso</label><strong>${new Date(t.fechaIngreso).toLocaleDateString('es-PE')}</strong></div>
@@ -186,7 +330,7 @@ export function LiquidacionCese() {
       </p>
       <div class="firma">
         <div><div class="linea"></div>EMPLEADOR<br>${t.empresa.razonSocial}</div>
-        <div><div class="linea"></div>TRABAJADOR<br>${t.nombreCompleto}<br>DNI: ${t.dni}</div>
+        <div><div class="linea"></div>TRABAJADOR<br>${nombreCompleto(t)}<br>DNI: ${t.dni}</div>
       </div>
       <div class="sello">Documento generado por Agente Planillero Perú · ${new Date().toLocaleDateString('es-PE')}</div>
       </body></html>
@@ -223,7 +367,7 @@ export function LiquidacionCese() {
                   <SelectContent>
                     {trabajadores.map(t => (
                       <SelectItem key={t.id} value={t.id}>
-                        {t.nombreCompleto} — {t.empresa.razonSocial}
+                        {nombreCompleto(t)} — {t.empresa.razonSocial}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -261,7 +405,7 @@ export function LiquidacionCese() {
           {trabajador && (
             <div className="rounded-lg bg-blue-50 border border-blue-200 p-3">
               <div className="text-sm font-semibold text-blue-900 mb-1 flex items-center gap-2">
-                <User className="h-4 w-4" /> {trabajador.nombreCompleto}
+                <User className="h-4 w-4" /> {nombreCompleto(trabajador)}
               </div>
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
                 <div><span className="text-blue-700">DNI:</span> <span className="font-medium">{trabajador.dni}</span></div>
@@ -293,11 +437,11 @@ export function LiquidacionCese() {
                   <div className="text-xs text-slate-600 uppercase">Meses</div>
                 </div>
                 <div className="rounded-lg bg-emerald-50 p-3 text-center">
-                  <div className="text-2xl font-bold text-emerald-700">{calculo.diasDesdeUltimoDeposito}</div>
-                  <div className="text-xs text-emerald-700 uppercase">Días p/ CTS</div>
+                  <div className="text-2xl font-bold text-emerald-700">{calculo.mesesCTS}</div>
+                  <div className="text-xs text-emerald-700 uppercase">Meses CTS</div>
                 </div>
                 <div className="rounded-lg bg-amber-50 p-3 text-center">
-                  <div className="text-2xl font-bold text-amber-700">{calculo.mesesSemestreActual}</div>
+                  <div className="text-2xl font-bold text-amber-700">{calculo.mesesCompletosSemestre}</div>
                   <div className="text-xs text-amber-700 uppercase">Meses gratif</div>
                 </div>
               </div>
@@ -318,40 +462,79 @@ export function LiquidacionCese() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
+                  {/* Remuneración días trabajados */}
                   <TableRow>
-                    <TableCell className="text-xs font-medium">Remuneración días trabajados</TableCell>
-                    <TableCell className="text-xs font-mono">{calculo.diasMesCese} días × S/ {calculo.remuneracionDiaria.toFixed(2)}</TableCell>
+                    <TableCell className="text-xs font-medium">Remuneración días trabajados del mes</TableCell>
+                    <TableCell className="text-xs font-mono">{calculo.diasMesCese} días × S/ {(calculo.sueldo / 30).toFixed(2)}</TableCell>
                     <TableCell className="text-xs text-right font-mono">S/ {calculo.remuneracionDiasMes.toFixed(2)}</TableCell>
                   </TableRow>
-                  <TableRow>
-                    <TableCell className="text-xs font-medium">CTS trunca</TableCell>
-                    <TableCell className="text-xs font-mono">{calculo.diasDesdeUltimoDeposito} días desde último depósito</TableCell>
-                    <TableCell className="text-xs text-right font-mono">S/ {calculo.ctsTrunca.toFixed(2)}</TableCell>
+
+                  {/* CTS Trunca - con detalle de fórmula */}
+                  <TableRow className="bg-emerald-50/30">
+                    <TableCell className="text-xs font-medium text-emerald-800">
+                      CTS trunca
+                      <div className="text-[9px] text-emerald-600 mt-0.5">D.S. 001-97-TR · RC = S/ {calculo.remuneracionComputable.toFixed(2)} + 1/6 (S/ {calculo.unSextoGratif.toFixed(2)})</div>
+                    </TableCell>
+                    <TableCell className="text-xs font-mono text-emerald-700">
+                      ({calculo.remuneracionComputableCTS.toFixed(2)} ÷ 12 × {calculo.mesesCTS} meses) + (÷ 360 × {calculo.diasCTS} días)
+                    </TableCell>
+                    <TableCell className="text-xs text-right font-mono font-bold text-emerald-700">S/ {calculo.ctsTrunca.toFixed(2)}</TableCell>
                   </TableRow>
-                  <TableRow>
-                    <TableCell className="text-xs font-medium">Gratificación trunca</TableCell>
-                    <TableCell className="text-xs font-mono">{calculo.mesesSemestreActual} meses del semestre</TableCell>
-                    <TableCell className="text-xs text-right font-mono">S/ {calculo.gratifTrunca.toFixed(2)}</TableCell>
+
+                  {/* Gratificación Trunca + Bonificación */}
+                  <TableRow className="bg-amber-50/30">
+                    <TableCell className="text-xs font-medium text-amber-800">
+                      Gratificación trunca
+                      <div className="text-[9px] text-amber-600 mt-0.5">Ley 27735 · Semestre {calculo.semestre} · {calculo.mesesCompletosSemestre} meses completos</div>
+                    </TableCell>
+                    <TableCell className="text-xs font-mono text-amber-700">
+                      Base: S/ {(calculo.remuneracionComputable / 6).toFixed(2)} × {calculo.mesesCompletosSemestre}
+                    </TableCell>
+                    <TableCell className="text-xs text-right font-mono">S/ {calculo.gratifTruncaBase.toFixed(2)}</TableCell>
                   </TableRow>
-                  <TableRow>
-                    <TableCell className="text-xs font-medium">Vacaciones truncas</TableCell>
-                    <TableCell className="text-xs font-mono">{calculo.diasVacTruncas.toFixed(2)} días</TableCell>
-                    <TableCell className="text-xs text-right font-mono">S/ {calculo.vacTruncas.toFixed(2)}</TableCell>
+                  <TableRow className="bg-amber-50/20">
+                    <TableCell className="text-xs pl-6 text-amber-700">+ Bonificación extraordinaria 9%</TableCell>
+                    <TableCell className="text-xs font-mono text-amber-600">S/ {calculo.gratifTruncaBase.toFixed(2)} × 9%</TableCell>
+                    <TableCell className="text-xs text-right font-mono">S/ {calculo.bonifExtraordinaria.toFixed(2)}</TableCell>
                   </TableRow>
+
+                  {/* Vacaciones Truncas */}
+                  <TableRow className="bg-purple-50/30">
+                    <TableCell className="text-xs font-medium text-purple-800">
+                      Vacaciones truncas
+                      <div className="text-[9px] text-purple-600 mt-0.5">D.S. 012-2021-TR · {calculo.mesesVac} meses + {calculo.diasVac} días = {calculo.diasVacCorrespondientes} días vac.</div>
+                    </TableCell>
+                    <TableCell className="text-xs font-mono text-purple-700">
+                      (S/ {calculo.remuneracionComputable.toFixed(2)} ÷ 12 × {calculo.mesesVac}) + (÷ 360 × {calculo.diasVac})
+                    </TableCell>
+                    <TableCell className="text-xs text-right font-mono font-bold text-purple-700">S/ {calculo.vacTruncas.toFixed(2)}</TableCell>
+                  </TableRow>
+
+                  {/* Indemnización */}
                   {calculo.indemnizacion > 0 && (
-                    <TableRow className="bg-amber-50">
-                      <TableCell className="text-xs font-medium text-amber-900">Indemnización despido arbitrario</TableCell>
-                      <TableCell className="text-xs font-mono text-amber-800">1.5 × S/ {calculo.sueldo.toFixed(2)} × {calculo.anosServicio} años</TableCell>
-                      <TableCell className="text-xs text-right font-mono font-bold text-amber-900">S/ {calculo.indemnizacion.toFixed(2)}</TableCell>
+                    <TableRow className="bg-red-50">
+                      <TableCell className="text-xs font-medium text-red-900">
+                        Indemnización despido arbitrario
+                        <div className="text-[9px] text-red-600 mt-0.5">Art. 34 LPCL · RC = S/ {calculo.remuneracionComputable.toFixed(2)}</div>
+                      </TableCell>
+                      <TableCell className="text-xs font-mono text-red-800">1.5 × S/ {calculo.remuneracionComputable.toFixed(2)} × {calculo.anosServicio} años</TableCell>
+                      <TableCell className="text-xs text-right font-mono font-bold text-red-900">S/ {calculo.indemnizacion.toFixed(2)}</TableCell>
                     </TableRow>
                   )}
+
+                  {/* Total Bruto */}
                   <TableRow className="bg-emerald-100 border-t-2 border-emerald-400">
-                    <TableCell className="text-sm font-bold text-emerald-900" colSpan={2}>TOTAL BRUTO</TableCell>
+                    <TableCell className="text-sm font-bold text-emerald-900" colSpan={2}>TOTAL BRUTO (beneficios sociales + remuneración)</TableCell>
                     <TableCell className="text-sm text-right font-bold text-emerald-900 font-mono">S/ {calculo.total.toFixed(2)}</TableCell>
                   </TableRow>
+
+                  {/* Descuentos - AFP/ONP solo sobre remuneración de días */}
                   <TableRow>
-                    <TableCell className="text-xs text-muted-foreground" colSpan={2}>(-) Adelantos / descuentos pendientes</TableCell>
-                    <TableCell className="text-xs text-right font-mono">S/ {calculo.adelantos.toFixed(2)}</TableCell>
+                    <TableCell className="text-xs text-muted-foreground" colSpan={2}>
+                      (-) {trabajador.regimenPension === 'afp' ? `AFP 10% (solo sobre días trabajados)` : trabajador.regimenPension === 'onp' ? `ONP 13% (solo sobre días trabajados)` : 'Sin descuento pensionario'}
+                      <div className="text-[9px]">Los beneficios sociales (CTS, gratif, vac.) NO están afectos a AFP/ONP</div>
+                    </TableCell>
+                    <TableCell className="text-xs text-right font-mono">S/ {(calculo.descuentoAFP + calculo.descuentoONP).toFixed(2)}</TableCell>
                   </TableRow>
                   <TableRow className="bg-gradient-to-r from-emerald-600 to-teal-600">
                     <TableCell className="text-base font-bold text-white" colSpan={2}>NETO A PAGAR AL TRABAJADOR</TableCell>
