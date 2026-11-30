@@ -10,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { FileText, Plus, Trash2, Printer } from 'lucide-react';
+import { FileText, Plus, Trash2, Printer, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { REGIMENES_INFO } from '@/lib/payroll-engine';
 
@@ -356,14 +356,23 @@ export function PlanillasManager() {
           </ScrollArea>
           {detalle && (
             <DialogFooter className="border-t pt-4">
-              <div className="flex w-full justify-between text-sm">
-                <div>
-                  <span className="text-muted-foreground">Total neto: </span>
-                  <span className="font-bold text-emerald-700">{fmt(detalle.detalles.reduce((a, d) => a + d.netoPagar, 0))}</span>
+              <div className="flex w-full justify-between items-center text-sm">
+                <div className="flex gap-4">
+                  <div>
+                    <span className="text-muted-foreground">Total neto: </span>
+                    <span className="font-bold text-emerald-700">{fmt(detalle.detalles.reduce((a, d) => a + d.netoPagar, 0))}</span>
+                  </div>
+                  <div>
+                    <span className="text-muted-foreground">Costo total: </span>
+                    <span className="font-bold">{fmt(detalle.detalles.reduce((a, d) => a + d.totalIngresos + d.essalud + d.senati, 0))}</span>
+                  </div>
                 </div>
-                <div>
-                  <span className="text-muted-foreground">Costo total empleador: </span>
-                  <span className="font-bold">{fmt(detalle.detalles.reduce((a, d) => a + d.totalIngresos + d.essalud + d.senati, 0))}</span>
+                <div className="flex gap-2">
+                  <Button size="sm" variant="outline" onClick={() => {
+                    window.open(`/api/exportar-planilla?planillaId=${detalle.id}`, '_blank');
+                  }}>
+                    <FileSpreadsheet className="mr-1 h-3 w-3" /> Exportar Excel
+                  </Button>
                 </div>
               </div>
             </DialogFooter>

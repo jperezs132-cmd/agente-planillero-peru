@@ -10,6 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
+import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Plus, Pencil, Trash2, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { REGIMENES_INFO } from '@/lib/payroll-engine';
@@ -47,6 +48,7 @@ export function TrabajadoresManager({ empresaId, onBack }: { empresaId: string; 
     regimenPension: 'onp', afp: 'Habitat', asignacionFamiliar: false, hijos: 0,
     tipoContrato: 'indeterminado', fechaIngreso: new Date().toISOString().slice(0, 10),
     telefono: '', email: '', direccion: '',
+    horasSemanales: 48, horasDiarias: 8, jornadaPattern: 'lun_sab_8h', diasLaboradosMes: 26,
   };
   const [form, setForm] = useState<any>(blankForm);
 
@@ -264,6 +266,55 @@ export function TrabajadoresManager({ empresaId, onBack }: { empresaId: string; 
               <div className="flex items-center gap-2 pb-2">
                 <Switch id="asig" checked={form.asignacionFamiliar} onCheckedChange={(v) => setForm({ ...form, asignacionFamiliar: v })} />
                 <Label htmlFor="asig">Recibe asignación familiar</Label>
+              </div>
+            </div>
+
+            {/* Jornada y horas variables */}
+            <Separator />
+            <div className="text-xs font-semibold text-muted-foreground">JORNADA Y HORAS (variable según régimen)</div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Tipo de jornada</Label>
+                <Select
+                  value={form.jornadaPattern || 'lun_sab_8h'}
+                  onValueChange={(v) => {
+                    const patterns: Record<string, {horasSem: number, horasDia: number, dias: number}> = {
+                      'lun_sab_8h': { horasSem: 48, horasDia: 8, dias: 26 },
+                      'lun_vie_8h': { horasSem: 40, horasDia: 8, dias: 22 },
+                      'lun_dom_8h': { horasSem: 56, horasDia: 8, dias: 30 },
+                      'lun_sab_7h': { horasSem: 42, horasDia: 7, dias: 26 },
+                      'turno_12h': { horasSem: 48, horasDia: 12, dias: 15 },
+                      'acumulativa': { horasSem: 48, horasDia: 8, dias: 26 },
+                    };
+                    const p = patterns[v] || patterns['lun_sab_8h'];
+                    setForm({ ...form, jornadaPattern: v, horasSemanales: p.horasSem, horasDiarias: p.horasDia, diasLaboradosMes: p.dias });
+                  }}
+                >
+                  <SelectTrigger><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="lun_sab_8h">Lun-Sáb 8h/día (48h sem, 26 días, 208h mes)</SelectItem>
+                    <SelectItem value="lun_vie_8h">Lun-Vie 8h/día (40h sem, 22 días, 173h mes)</SelectItem>
+                    <SelectItem value="lun_dom_8h">Lun-Dom 8h/día (56h sem, 30 días, 243h mes)</SelectItem>
+                    <SelectItem value="lun_sab_7h">Lun-Sáb 7h/día (42h sem, 26 días, 182h mes)</SelectItem>
+                    <SelectItem value="turno_12h">Turno 12h (minero, 48h sem prom, 15 días)</SelectItem>
+                    <SelectItem value="acumulativa">Jornada acumulativa (agrario, variable)</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Días laborados del mes</Label>
+                <Input
+                  type="number"
+                  min={0}
+                  max={30}
+                  value={form.diasLaboradosMes ?? 26}
+                  onChange={e => setForm({ ...form, diasLaboradosMes: parseInt(e.target.value) || 26 })}
+                />
+                <p className="text-[10px] text-muted-foreground">
+                  Horas semanales: {form.horasSemanales || 48} ·
+                  Horas diarias: {form.horasDiarias || 8} ·
+                  Horas mensuales: {Math.round((form.horasSemanales || 48) * 4.333)}
+                </p>
               </div>
             </div>
           </div>

@@ -64,6 +64,9 @@ model Trabajador {
   hijos           Int           @default(0)
   asignacionFamiliar Boolean     @default(false)
   horasSemanales  Int           @default(48)
+  horasDiarias    Int           @default(8)
+  jornadaPattern  String        @default("lun_sab_8h") // lun_sab_8h | lun_vie_8h | lun_dom_8h | turno_12h | acumulativa
+  diasLaboradosMes Int          @default(26) // días reales trabajados (no siempre 30)
   remuneracion    Float         // remuneración base mensual (o diaria si jornal)
   tipoRemuneracion String       @default("mensual") // mensual | diario | quincenal
   esDiscapacitado Boolean       @default(false)
@@ -71,6 +74,19 @@ model Trabajador {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   detallesPlanilla DetallePlanilla[]
+  adelantos       Adelanto[]
+}
+
+model Adelanto {
+  id            String   @id @default(cuid())
+  trabajadorId  String
+  trabajador    Trabajador @relation(fields: [trabajadorId], references: [id], onDelete: Cascade)
+  periodo       String   // YYYY-MM del adelanto
+  monto         Float
+  tipo          String   // adelanto | judicial | prestamo | descuento_otros
+  descripcion   String?
+  fecha         DateTime @default(now())
+  createdAt     DateTime @default(now())
 }
 
 model Planilla {

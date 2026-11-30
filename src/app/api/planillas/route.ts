@@ -40,19 +40,29 @@ export async function POST(req: NextRequest) {
 
   // Generar detalle por cada trabajador usando el motor de cálculo
   for (const t of trabajadores) {
+    // Buscar adelantos del periodo
+    const adelantosTrab = await db.adelanto.findMany({
+      where: { trabajadorId: t.id, periodo },
+    });
+    const totalAdelantos = adelantosTrab.reduce((sum, a) => sum + a.monto, 0);
+
+    // Usar días laborados reales del trabajador (no siempre 30)
+    const diasReales = t.diasLaboradosMes || 30;
+    const horasMensuales = Math.round((t.horasSemanales || 48) * 4.333);
+
     const input: InputCalculo = {
       regimen: regimen as Regimen,
-      remuneracionMensual: t.tipoRemuneracion === 'diario' ? t.remuneracion * 30 : t.remuneracion,
-      diasLaborados: 30,
+      remuneracionMensual: t.tipoRemuneracion === 'diario' ? t.remuneracion * diasReales : t.remuneracion,
+      diasLaborados: diasReales,
       horasExtras25: 0,
       horasExtras35: 0,
       horasExtras100: 0,
-      horasNormalesMes: t.horasSemanales * 4.333,
+      horasNormalesMes: horasMensuales,
       sistemaPension: t.regimenPension as 'onp' | 'afp' | 'ninguno',
       afp: t.afp as 'Integra' | 'Habitat' | 'Prima' | 'Profuturo' | undefined,
       tieneAsignacionFamiliar: t.asignacionFamiliar,
       otrosHaberes: 0,
-      otrosDescuentos: 0,
+      otrosDescuentos: totalAdelantos,
     };
 
     const calc = calcularPlanilla(input);
@@ -61,8 +71,8 @@ export async function POST(req: NextRequest) {
       data: {
         planillaId: planilla.id,
         trabajadorId: t.id,
-        diasLaborados: 30,
-        horasNormales: t.horasSemanales * 4.333,
+        diasLaborados: diasReales,
+        horasNormales: horasMensuales,
         remuneracionBasica: calc.remuneracionBasica,
         asignacionFamiliar: calc.asignacionFamiliar,
         horasExtrasMonto: calc.horasExtrasMonto,
