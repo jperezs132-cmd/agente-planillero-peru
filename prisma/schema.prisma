@@ -164,3 +164,14 @@ model EventoCalendario {
   empresaId   String?
   createdAt   DateTime  @default(now())
 }
+
+model Parametro {
+  id          String   @id @default(cuid())
+  clave       String   @unique
+  valor       String
+  descripcion String?
+  categoria   String   @default("general")
+  fuente      String?
+  fechaVigencia DateTime @default(now())
+  updatedAt   DateTime @default(now()) @updatedAt
+}

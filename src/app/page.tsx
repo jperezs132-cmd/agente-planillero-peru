@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase, ScrollText, Bell } from 'lucide-react';
+import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase, ScrollText, Bell, Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dashboard } from '@/components/planillero/dashboard';
@@ -21,9 +21,11 @@ import { CertificadoTrabajo } from '@/components/planillero/certificado-trabajo'
 import { ImportarExcel } from '@/components/planillero/importar-excel';
 import { HistorialComparativo } from '@/components/planillero/historial-comparativo';
 import { AlertasInteligentes } from '@/components/planillero/alertas-inteligentes';
+import { Configuracion } from '@/components/planillero/configuracion';
+import { TasasVigentesPanel } from '@/components/planillero/tasas-vigentes-panel';
 import { CommandPalette } from '@/components/planillero/command-palette';
 
-type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'cuadro' | 'multiregimen' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores' | 'liquidacion' | 'certificado' | 'importar' | 'historial' | 'alertas';
+type Seccion = 'dashboard' | 'empresas' | 'trabajadores' | 'planillas' | 'calculadora' | 'cuadro' | 'multiregimen' | 'beneficios' | 'tregistro' | 'normas' | 'calendario' | 'verificadores' | 'liquidacion' | 'certificado' | 'importar' | 'historial' | 'alertas' | 'configuracion';
 
 const NAV: Array<{ id: Seccion; label: string; icon: any; group: string; desc?: string }> = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard, group: 'Principal', desc: 'Resumen general' },
@@ -43,6 +45,7 @@ const NAV: Array<{ id: Seccion; label: string; icon: any; group: string; desc?: 
   { id: 'historial', label: 'Historial Comparativo', icon: Calendar, group: 'Referencia', desc: 'Tendencias mensuales' },
   { id: 'normas', label: 'Normas Laborales', icon: BookOpen, group: 'Referencia', desc: '28 normas vigentes' },
   { id: 'calendario', label: 'Calendario Tributario', icon: Calendar, group: 'Referencia', desc: 'Feriados + vencimientos' },
+  { id: 'configuracion', label: 'Configuración Tasas', icon: Settings, group: 'Sistema', desc: 'Mantener actualizado' },
 ];
 
 const GRUPO_INFO: Record<string, { color: string; bg: string }> = {
@@ -50,6 +53,7 @@ const GRUPO_INFO: Record<string, { color: string; bg: string }> = {
   'Gestión': { color: 'text-blue-700', bg: 'bg-blue-50' },
   'Herramientas': { color: 'text-purple-700', bg: 'bg-purple-50' },
   'Referencia': { color: 'text-amber-700', bg: 'bg-amber-50' },
+  'Sistema': { color: 'text-slate-700', bg: 'bg-slate-100' },
 };
 
 export default function Home() {
@@ -207,38 +211,8 @@ export default function Home() {
             })}
           </nav>
 
-          {/* Panel de tasas vigentes mejorado */}
-          <div className="mx-3 mb-4 rounded-xl bg-gradient-to-br from-slate-50 to-slate-100 border border-slate-200 p-3">
-            <div className="flex items-center gap-1.5 mb-2">
-              <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700">Tasas vigentes 2026</span>
-            </div>
-            <div className="space-y-1.5 text-[11px]">
-              <div className="flex justify-between">
-                <span className="text-slate-500">RMV</span>
-                <span className="font-mono font-bold text-slate-800">S/ 1,230</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">UIT</span>
-                <span className="font-mono font-bold text-slate-800">S/ 5,500</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">ONP</span>
-                <span className="font-mono font-bold text-slate-800">13%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">AFP Prima</span>
-                <span className="font-mono font-bold text-emerald-700">1.37%</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500">EsSalud</span>
-                <span className="font-mono font-bold text-slate-800">9% / 4% agrario</span>
-              </div>
-              <div className="pt-1.5 mt-1.5 border-t border-slate-200 text-[10px] text-slate-400">
-                Vigente desde oct 2026 · DS 301-2025-EF
-              </div>
-            </div>
-          </div>
+          {/* Panel de tasas vigentes dinámico */}
+          <TasasVigentesPanel onConfigClick={() => navegar('configuracion')} />
         </aside>
 
         {/* Main content */}
@@ -276,6 +250,7 @@ export default function Home() {
             {seccion === 'historial' && <HistorialComparativo />}
             {seccion === 'normas' && <NormasLaborales />}
             {seccion === 'calendario' && <CalendarioTributario />}
+            {seccion === 'configuracion' && <Configuracion />}
           </div>
         </main>
       </div>
