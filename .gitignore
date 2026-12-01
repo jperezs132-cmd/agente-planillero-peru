@@ -50,5 +50,33 @@ test
 prompt
 
 server.log
-# Skills directory
+
+# Skills directory (internal tools, not part of the project)
 /skills/
+
+# Database (SQLite local, no commitear)
+/db/
+
+# Upload files (datos temporales del usuario)
+/upload/
+
+# Download files (archivos generados)
+/download/
+
+# Scripts temporales
+/scripts/auditoria*.py
+/scripts/test-motor-v2.ts
+
+# Mini-services (internal)
+/mini-services/
+
+# Caddy config (deployment internal)
+Caddyfile
+
+# Z.ai internal
+.zscripts/
+.z-ai-config
+.claude
+
+# Tests
+/tests/
