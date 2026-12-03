@@ -6,9 +6,8 @@ generator client {
 }
 
 datasource db {
-  // SQLite para desarrollo local, PostgreSQL para producción (Supabase)
-  // Cambiar a "postgresql" cuando uses Supabase/Vercel
-  provider = "sqlite"
+  // PostgreSQL en Supabase (producción)
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
