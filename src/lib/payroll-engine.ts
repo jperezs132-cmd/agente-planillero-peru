@@ -202,17 +202,20 @@ export function calcularPlanilla(input: InputCalculo): ResultadoCalculo {
   let afpComision = 0;
   let afpTotal = 0;
 
-  const baseImponible = remuneracionBasica + asignacionFamiliar + horasExtrasMonto + (regimen !== 'microempresa' && regimen !== 'cas' ? 0 : 0);
+  // Base imponible AFP/ONP = TODO lo remunerativo del mes
+  // Incluye: remuneración básica + asignación familiar + horas extras + bonificaciones remunerativas
+  // NO incluye: CTS, movilidad, adelantos, BETA (agrario)
+  const baseImponible = remuneracionBasica + asignacionFamiliar + horasExtrasMonto + bonificaciones;
 
   if (sistemaPension === 'onp') {
     onp = Math.round(baseImponible * TASAS_2025.ONP * 100) / 100;
-    detalles.push(`ONP (13%): S/ ${baseImponible.toFixed(2)} × 13% = S/ ${onp.toFixed(2)}`);
+    detalles.push(`ONP (13%): Base S/ ${baseImponible.toFixed(2)} × 13% = S/ ${onp.toFixed(2)}`);
   } else if (sistemaPension === 'afp' && afp) {
     afpAporte = Math.round(baseImponible * TASAS_2025.AFP_APORTACION * 100) / 100;
     afpPrima = Math.round(baseImponible * TASAS_2025.AFP_PRIMA * 100) / 100;
     afpComision = Math.round(baseImponible * TASAS_2025.AFP_COMISION[afp] * 100) / 100;
     afpTotal = afpAporte + afpPrima + afpComision;
-    detalles.push(`AFP ${afp}: Aporte 10% (S/ ${afpAporte.toFixed(2)}) + Prima 1.37% (S/ ${afpPrima.toFixed(2)}) + Comisión ${((TASAS_2025.AFP_COMISION[afp])*100).toFixed(2)}% (S/ ${afpComision.toFixed(2)}) = S/ ${afpTotal.toFixed(2)}`);
+    detalles.push(`AFP ${afp}: Base S/ ${baseImponible.toFixed(2)} → Aporte 10% (S/ ${afpAporte.toFixed(2)}) + Prima 1.37% (S/ ${afpPrima.toFixed(2)}) + Comisión ${((TASAS_2025.AFP_COMISION[afp])*100).toFixed(2)}% (S/ ${afpComision.toFixed(2)}) = S/ ${afpTotal.toFixed(2)}`);
   }
 
   // 7. Retención 5ta categoría

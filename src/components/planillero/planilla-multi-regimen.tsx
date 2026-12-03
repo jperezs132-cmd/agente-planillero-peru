@@ -85,6 +85,9 @@ interface TrabGeneral {
   nombre: string; dni: string; cargo: string; tipo: 'AFP' | 'ONP'; afp: string;
   hijos: number; sueldo: number; he25: number; he35: number;
   empresa: 'general' | 'pequena' | 'micro';
+  bonos?: number; // bonos remunerativos adicionales
+  vacacionesMes?: boolean; // si recibe pago de vacaciones este mes
+  gratifMes?: boolean; // si es julio o diciembre (paga gratificación)
 }
 
 function calcGeneral(t: TrabGeneral, p: Parametros) {
@@ -92,8 +95,17 @@ function calcGeneral(t: TrabGeneral, p: Parametros) {
   const vh = valorHora(t.sueldo, p);
   const he25 = vh * 1.25 * t.he25;
   const he35 = vh * 1.35 * t.he35;
-  const totalIng = t.sueldo + asigFam + he25 + he35;
-  const baseImp = t.sueldo + asigFam + he25 + he35;
+  const bonos = t.bonos || 0;
+  // Vacaciones: si se pagan este mes, se suma el equivalente a 1 mes de sueldo / 12
+  const vacaciones = t.vacacionesMes ? t.sueldo : 0;
+  // Gratificación: si es julio/diciembre, se suma 1 sueldo + 1/6
+  const gratif = t.gratifMes ? t.sueldo * (1 + 1/6) : 0;
+  // Total ingresos = sueldo + asig + HE + bonos + vacaciones + gratif
+  const totalIng = t.sueldo + asigFam + he25 + he35 + bonos + vacaciones + gratif;
+  // Base imponible AFP/ONP = TODO lo remunerativo del mes
+  // Incluye: sueldo + asig familiar + HE + bonos remunerativos + vacaciones + gratificación
+  // NO incluye: CTS, movilidad, adelantos
+  const baseImp = t.sueldo + asigFam + he25 + he35 + bonos + vacaciones + gratif;
   const onp = t.tipo === 'ONP' ? baseImp * p.onp : 0;
   const afpAport = t.tipo === 'AFP' ? baseImp * p.afpAport : 0;
   const afpPrima = t.tipo === 'AFP' ? baseImp * p.afpPrima : 0;
@@ -132,8 +144,10 @@ function calcConstruccion(t: TrabConstruccion, p: Parametros) {
   const he60 = vh * 1.60 * t.he60;
   const he100 = vh * 2.00 * t.he100;
   const totalIng = jornalBasico + dominical + buc + movilidad + asigEscolar + he60 + he100;
-  // Base imponible: jornal + dominical + HE (no BUC ni movilidad ni asig escolar)
-  const baseImp = jornalBasico + dominical + he60 + he100;
+  // Base imponible AFP/ONP: TODO lo remunerativo del mes
+  // Incluye: jornal + dominical + BUC (es remunerativo) + asig escolar (remunerativa) + HE
+  // NO incluye: movilidad (no remunerativa)
+  const baseImp = jornalBasico + dominical + buc + asigEscolar + he60 + he100;
   const onp = t.tipo === 'ONP' ? baseImp * p.onp : 0;
   const afpAport = t.tipo === 'AFP' ? baseImp * p.afpAport : 0;
   const afpPrima = t.tipo === 'AFP' ? baseImp * p.afpPrima : 0;
