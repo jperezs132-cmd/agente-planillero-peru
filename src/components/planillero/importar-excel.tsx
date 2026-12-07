@@ -11,6 +11,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FileSpreadsheet, Upload, Download, CheckCircle2, AlertTriangle, FileDown } from 'lucide-react';
 import { toast } from 'sonner';
+import * as XLSX from 'xlsx';
 
 interface TrabajadorImportado {
   dni: string;
@@ -40,16 +41,23 @@ export function ImportarExcel() {
   });
 
   function parseCSV(text: string): TrabajadorImportado[] {
-    const lines = text.split('\n').filter(l => l.trim());
+    const lines = text.split(/\r?\n/).filter(l => l.trim());
     if (lines.length < 2) return [];
-    const headers = lines[0].split('|').map(h => h.trim().toLowerCase());
+    // Detectar delimitador: pipe, coma, punto y coma o tab
+    const sample = lines[0];
+    let delim = '|';
+    if (sample.includes('|')) delim = '|';
+    else if (sample.includes(';')) delim = ';';
+    else if (sample.includes('\t')) delim = '\t';
+    else delim = ',';
+    const headers = sample.split(delim).map(h => h.trim().toLowerCase().replace(/^"|"$/g, ''));
     const data: TrabajadorImportado[] = [];
     for (let i = 1; i < lines.length; i++) {
-      const cols = lines[i].split('|');
+      const cols = lines[i].split(delim).map(c => c.trim().replace(/^"|"$/g, ''));
       const row: any = {};
-      headers.forEach((h, idx) => row[h] = cols[idx]?.trim() || '');
+      headers.forEach((h, idx) => row[h] = cols[idx] || '');
       data.push({
-        dni: row.dni || row.documento || '',
+        dni: (row.dni || row.documento || '').toString().replace(/\.0$/, ''),
         nombres: row.nombres || row.nombre || '',
         apellidoPaterno: row.apellidopaterno || row.apellido_paterno || row.apellido || '',
         apellidoMaterno: row.apellidomaterno || row.apellido_materno || '',
@@ -57,7 +65,43 @@ export function ImportarExcel() {
         remuneracion: parseFloat(row.remuneracion || row.sueldo || '0') || 0,
         regimenPension: (row.regimenpension || row.pension || row.sistema || 'onp').toLowerCase(),
         afp: row.afp || '',
-        fechaIngreso: row.fechaingreso || row.ingreso || new Date().toISOString().slice(0, 10),
+        fechaIngreso: (row.fechaingreso || row.ingreso || new Date().toISOString().slice(0, 10)).toString(),
+        hijos: parseInt(row.hijos || '0') || 0,
+        empresaId,
+      });
+    }
+    return data;
+  }
+
+  function parseExcel(arrayBuffer: ArrayBuffer): TrabajadorImportado[] {
+    const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows: any[][] = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+    if (rows.length < 2) return [];
+    const headers = rows[0].map((h: any) => h.toString().trim().toLowerCase());
+    const data: TrabajadorImportado[] = [];
+    for (let i = 1; i < rows.length; i++) {
+      const row: any = {};
+      headers.forEach((h: string, idx: number) => row[h] = rows[i][idx]);
+      if (!row.dni && !row.nombres) continue;
+      let fecha = (row.fechaingreso || row.ingreso || '').toString();
+      if (row.fechaingreso instanceof Date) {
+        fecha = row.fechaingreso.toISOString().slice(0, 10);
+      } else if (fecha.includes('/')) {
+        // DD/MM/YYYY -> YYYY-MM-DD
+        const [d, m, y] = fecha.split('/');
+        fecha = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+      }
+      data.push({
+        dni: (row.dni || row.documento || '').toString().replace(/\.0$/, ''),
+        nombres: row.nombres || row.nombre || '',
+        apellidoPaterno: row.apellidopaterno || row.apellido_paterno || row.apellido || '',
+        apellidoMaterno: row.apellidomaterno || row.apellido_materno || '',
+        cargo: row.cargo || row.puesto || '',
+        remuneracion: parseFloat(row.remuneracion || row.sueldo || '0') || 0,
+        regimenPension: (row.regimenpension || row.pension || row.sistema || 'onp').toLowerCase(),
+        afp: row.afp || '',
+        fechaIngreso: fecha || new Date().toISOString().slice(0, 10),
         hijos: parseInt(row.hijos || '0') || 0,
         empresaId,
       });
@@ -72,22 +116,46 @@ export function ImportarExcel() {
       toast.error('Selecciona una empresa primero');
       return;
     }
-    const reader = new FileReader();
-    reader.onload = (ev) => {
-      const text = ev.target?.result as string;
-      const parsed = parseCSV(text);
-      // Validar
-      const validated = parsed.map(t => {
-        if (!t.dni || t.dni.length !== 8) return { ...t, _estado: 'error', _mensaje: 'DNI inválido' };
-        if (!t.nombres) return { ...t, _estado: 'error', _mensaje: 'Nombres requeridos' };
-        if (!t.apellidoPaterno) return { ...t, _estado: 'error', _mensaje: 'Apellido paterno requerido' };
-        if (t.remuneracion < 1230) return { ...t, _estado: 'error', _mensaje: 'Remuneración < RMV' };
-        return { ...t, _estado: 'ok' };
-      });
-      setTrabajadores(validated);
-      toast.success(`${validated.filter(t => t._estado === 'ok').length} trabajadores listos para importar`);
-    };
-    reader.readAsText(file);
+    const nombre = file.name.toLowerCase();
+    if (nombre.endsWith('.xlsx') || nombre.endsWith('.xls')) {
+      // Excel real
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const buf = ev.target?.result as ArrayBuffer;
+        const parsed = parseExcel(buf);
+        validarYSetTrabajadores(parsed);
+      };
+      reader.readAsArrayBuffer(file);
+    } else {
+      // CSV / TXT
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const text = ev.target?.result as string;
+        const parsed = parseCSV(text);
+        validarYSetTrabajadores(parsed);
+      };
+      reader.readAsText(file);
+    }
+  }
+
+  function validarYSetTrabajadores(parsed: TrabajadorImportado[]) {
+    const validated = parsed.map(t => {
+      if (!t.dni || t.dni.length !== 8) return { ...t, _estado: 'error' as const, _mensaje: 'DNI inválido (debe tener 8 dígitos)' };
+      if (!t.nombres) return { ...t, _estado: 'error' as const, _mensaje: 'Nombres requerido' };
+      if (!t.apellidoPaterno) return { ...t, _estado: 'error' as const, _mensaje: 'Apellido paterno requerido' };
+      if (t.remuneracion < 1230 && t.remuneracion > 0) return { ...t, _estado: 'error' as const, _mensaje: 'Remuneración < RMV (S/ 1,230)' };
+      if (t.remuneracion <= 0) return { ...t, _estado: 'error' as const, _mensaje: 'Remuneración requerida' };
+      return { ...t, _estado: 'ok' as const };
+    });
+    setTrabajadores(validated);
+    const okCount = validated.filter(t => t._estado === 'ok').length;
+    const errCount = validated.filter(t => t._estado === 'error').length;
+    if (okCount > 0) {
+      toast.success(`${okCount} trabajadores válidos listos para importar`);
+    }
+    if (errCount > 0) {
+      toast.warning(`${errCount} trabajadores con errores - revísalos en la tabla`);
+    }
   }
 
   async function importar() {
@@ -134,9 +202,27 @@ export function ImportarExcel() {
     setTrabajadores([]);
   }
 
-  function descargarPlantilla() {
+  function descargarPlantillaExcel() {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ['DNI', 'Apellido Paterno', 'Apellido Materno', 'Nombres', 'Cargo', 'Área', 'Remuneracion', 'RegimenPension', 'AFP', 'FechaIngreso', 'Hijos'],
+      ['44567890', 'Vargas', 'Mendoza', 'Ana Lucia', 'Contadora', 'Administración', 3000, 'afp', 'Habitat', '2023-01-15', 2],
+      ['44567891', 'Ramos', 'Quispe', 'Pedro Martin', 'Operario', 'Producción', 1230, 'onp', '', '2023-01-15', 0],
+      ['44567892', 'Chavez', 'Loayza', 'Maria Elena', 'Asistente', 'Logística', 1850, 'afp', 'Prima', '2024-03-01', 1],
+      ['44567893', 'Mendoza', 'Rios', 'Carlos Alberto', 'Supervisor', 'Producción', 2500, 'afp', 'Integra', '2022-06-10', 0],
+    ]);
+    // Ajustar anchos de columna
+    ws['!cols'] = [
+      { wch: 12 }, { wch: 18 }, { wch: 18 }, { wch: 20 }, { wch: 18 }, { wch: 15 },
+      { wch: 13 }, { wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 8 }
+    ];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Trabajadores');
+    XLSX.writeFile(wb, 'plantilla_trabajadores.xlsx');
+  }
+
+  function descargarPlantillaCSV() {
     const csv = [
-      'DNI|Apellidos Paterno|Apellido Materno|Nombres|Cargo|Remuneracion|RegimenPension|AFP|FechaIngreso|Hijos',
+      'DNI|ApellidoPaterno|ApellidoMaterno|Nombres|Cargo|Remuneracion|RegimenPension|AFP|FechaIngreso|Hijos',
       '44567890|Vargas|Mendoza|Ana Lucia|Contadora|3000|afp|Habitat|2023-01-15|2',
       '44567891|Ramos|Quispe|Pedro Martin|Operario|1230|onp||2023-01-15|0',
     ].join('\n');
@@ -164,9 +250,12 @@ export function ImportarExcel() {
       <Alert>
         <FileDown className="h-4 w-4" />
         <AlertTitle>Formato del archivo</AlertTitle>
-        <AlertDescription className="text-xs">
-          El archivo debe ser CSV (separado por pipe |) con columnas:
-          <strong> DNI | Apellido Paterno | Apellido Materno | Nombres | Cargo | Remuneración | RegimenPension (onp/afp) | AFP | FechaIngreso (YYYY-MM-DD) | Hijos</strong>
+        <AlertDescription className="text-xs space-y-1">
+          <p>Acepta archivos <strong>.xlsx</strong> (Excel) o <strong>.csv</strong>. Columnas requeridas:</p>
+          <p className="font-mono text-[10px] bg-muted p-2 rounded">
+            DNI · ApellidoPaterno · ApellidoMaterno · Nombres · Cargo · Remuneracion · RegimenPension (onp/afp) · AFP · FechaIngreso (YYYY-MM-DD) · Hijos
+          </p>
+          <p>La <strong>Remuneración</strong> debe ser ≥ S/ 1,230 (RMV vigente).</p>
         </AlertDescription>
       </Alert>
 
@@ -185,15 +274,21 @@ export function ImportarExcel() {
             </Select>
           </div>
 
-          <div className="flex gap-3">
-            <Button variant="outline" onClick={descargarPlantilla}>
-              <Download className="mr-2 h-4 w-4" /> Descargar plantilla
+          <div className="flex flex-wrap gap-3">
+            <Button variant="outline" onClick={descargarPlantillaExcel}>
+              <FileSpreadsheet className="mr-2 h-4 w-4" /> Descargar plantilla Excel (.xlsx)
+            </Button>
+            <Button variant="outline" onClick={descargarPlantillaCSV}>
+              <Download className="mr-2 h-4 w-4" /> Descargar plantilla CSV
             </Button>
             <Button onClick={() => fileRef.current?.click()} disabled={!empresaId}>
-              <Upload className="mr-2 h-4 w-4" /> Subir archivo CSV
+              <Upload className="mr-2 h-4 w-4" /> Subir archivo
             </Button>
-            <input ref={fileRef} type="file" accept=".csv,.txt" onChange={handleFile} className="hidden" />
+            <input ref={fileRef} type="file" accept=".xlsx,.xls,.csv,.txt" onChange={handleFile} className="hidden" />
           </div>
+          {!empresaId && (
+            <p className="text-xs text-amber-600">⚠ Selecciona una empresa antes de subir el archivo</p>
+          )}
         </CardContent>
       </Card>
 
