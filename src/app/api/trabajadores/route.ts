@@ -1,21 +1,50 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { NextRequest, NextResponse } from 'next/server'
+import { db } from '@/lib/db'
+import { getOrgId } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
-  const { searchParams } = new URL(req.url);
-  const empresaId = searchParams.get('empresaId');
+  const orgId = await getOrgId()
+  if (!orgId) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  }
+  const { searchParams } = new URL(req.url)
+  const empresaId = searchParams.get('empresaId')
   const trabajadores = await db.trabajador.findMany({
-    where: empresaId ? { empresaId } : undefined,
+    where: { organizationId: orgId, ...(empresaId ? { empresaId } : {}) },
     include: { empresa: true },
     orderBy: [{ apellidoPaterno: 'asc' }, { nombres: 'asc' }],
-  });
-  return NextResponse.json(trabajadores);
+  })
+  return NextResponse.json(trabajadores)
 }
 
 export async function POST(req: NextRequest) {
-  const data = await req.json();
+  const orgId = await getOrgId()
+  if (!orgId) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  }
+  const data = await req.json()
+
+  // Verificar límite del plan
+  const org = await db.organization.findUnique({ where: { id: orgId } })
+  if (org && org.plan !== 'enterprise') {
+    const count = await db.trabajador.count({ where: { organizationId: orgId } })
+    if (count >= org.limiteTrabajadores) {
+      return NextResponse.json(
+        {
+          error: 'Límite alcanzado',
+          message: `Tu plan ${org.plan} permite hasta ${org.limiteTrabajadores} trabajadores. Actualiza a un plan superior.`,
+          plan: org.plan,
+          limite: org.limiteTrabajadores,
+          actual: count,
+        },
+        { status: 403 }
+      )
+    }
+  }
+
   const t = await db.trabajador.create({
     data: {
+      organizationId: orgId,
       empresaId: data.empresaId,
       dni: data.dni,
       nombres: data.nombres,
@@ -48,6 +77,6 @@ export async function POST(req: NextRequest) {
       esDiscapacitado: data.esDiscapacitado ?? false,
       sindicalizado: data.sindicalizado ?? false,
     },
-  });
-  return NextResponse.json(t, { status: 201 });
+  })
+  return NextResponse.json(t, { status: 201 })
 }

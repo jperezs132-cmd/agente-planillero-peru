@@ -1,7 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase, ScrollText, Bell, Settings } from 'lucide-react';
+import { useSession, signOut } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase, ScrollText, Bell, Settings, LogOut, Loader2, UserCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dashboard } from '@/components/planillero/dashboard';
@@ -57,13 +60,34 @@ const GRUPO_INFO: Record<string, { color: string; bg: string }> = {
 };
 
 export default function Home() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
   const [seccion, setSeccion] = useState<Seccion>('dashboard');
   const [empresaSeleccionada, setEmpresaSeleccionada] = useState<string | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [periodo, setPeriodo] = useState('2026-10');
 
+  useEffect(() => {
+    if (status === 'unauthenticated') {
+      router.push('/login');
+    }
+  }, [status, router]);
+
   const grupos = Array.from(new Set(NAV.map(n => n.group)));
   const currentSection = NAV.find(n => n.id === seccion);
+
+  if (status === 'loading') {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 to-emerald-50">
+        <div className="text-center space-y-4">
+          <Loader2 className="h-8 w-8 animate-spin mx-auto text-teal-600" />
+          <p className="text-sm text-muted-foreground">Cargando Agente Planillero...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!session) return null;
 
   function navegar(s: Seccion) {
     setSeccion(s);
@@ -132,6 +156,26 @@ export default function Home() {
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-300 mr-1.5 animate-pulse" />
             Online
           </Badge>
+
+          {/* User info + logout */}
+          <div className="flex items-center gap-2 pl-2 border-l border-white/20">
+            <div className="hidden sm:flex items-center gap-2 px-2 py-1 rounded-lg bg-white/10">
+              <UserCircle className="h-4 w-4 text-white" />
+              <div className="text-xs text-white leading-tight">
+                <div className="font-medium truncate max-w-[120px]">{session.user?.name || session.user?.email}</div>
+                <div className="text-[10px] text-emerald-100">{(session.user as any)?.role === 'super_admin' ? 'Super Admin' : 'Admin Org'}</div>
+              </div>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-white hover:bg-white/20 h-8 w-8 p-0"
+              onClick={() => signOut({ callbackUrl: '/login' })}
+              title="Cerrar sesión"
+            >
+              <LogOut className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
         {/* Breadcrumb sutil */}
         <div className="px-4 pb-2 flex items-center gap-1 text-xs text-emerald-100">

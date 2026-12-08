@@ -1,5 +1,6 @@
-// Agente Planillero Perú — Schema
+// Agente Planillero Perú — Schema Multi-tenant SaaS
 // Soporta 6 regímenes: 728 general, agrario, construcción civil, CAS, microempresa, jornal diario
+// Multi-tenant: cada Organization es una empresa cliente aislada
 
 generator client {
   provider = "prisma-client-js"
@@ -11,35 +12,80 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-model User {
-  id        String   @id @default(cuid())
-  email     String   @unique
-  name      String?
-  password  String
-  role      String   @default("admin") // admin | contador
-  createdAt DateTime @default(now())
-}
-
-model Empresa {
-  id            String        @id @default(cuid())
-  ruc           String        @unique
-  razonSocial   String
+// ============ ORGANIZACIÓN (tenant) ============
+// Cada organización es una empresa cliente que usa el SaaS
+model Organization {
+  id              String   @id @default(cuid())
+  ruc             String   @unique
+  razonSocial     String
   nombreComercial String?
-  regimen       String        // general728 | agrario | construccion | cas | microempresa | jornal
-  direccion     String?
-  actividadEcon String?
-  telefono      String?
-  email         String?
-  representante String?
-  inicioOperaciones DateTime?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  trabajadores  Trabajador[]
-  planillas     Planilla[]
+  email           String   @unique
+  telefono        String?
+  direccion       String?
+  representante   String?
+  // Branding
+  logoUrl         String?
+  colorPrimario   String   @default("#0f766e") // teal por defecto
+  // Plan SaaS
+  plan            String   @default("free") // free | basico | pro | enterprise
+  limiteTrabajadores Int   @default(5)
+  estado          String   @default("activa") // activa | suspendida | cancelada
+  fechaTrial      DateTime?
+  fechaSuscripcion DateTime?
+  // Meta
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  users           User[]
+  empresas        Empresa[]
+  eventos         EventoCalendario[]
 }
 
+// ============ USUARIO ============
+model User {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  name            String?
+  password        String   // bcrypt hash
+  role            String   @default("org_admin") // super_admin | org_admin | contador
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  // Si role=super_admin, organizationId es null (accede a todas)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+// ============ EMPRESA (dentro de una organización) ============
+// Una organización puede tener varias empresas (multi-sucursal)
+model Empresa {
+  id              String        @id @default(cuid())
+  organizationId  String        @default("default")
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ruc             String
+  razonSocial     String
+  nombreComercial String?
+  regimen         String        // general728 | agrario | construccion | cas | microempresa | jornal
+  direccion       String?
+  actividadEcon   String?
+  telefono        String?
+  email           String?
+  representante   String?
+  inicioOperaciones DateTime?
+  // Logo propio (opcional, sobreescribe el de la organización)
+  logoUrl         String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  trabajadores    Trabajador[]
+  planillas       Planilla[]
+
+  @@index([organizationId])
+}
+
+// ============ TRABAJADOR ============
 model Trabajador {
   id              String        @id @default(cuid())
+  organizationId  String        @default("default")
   empresaId       String
   empresa         Empresa       @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   dni             String
@@ -66,44 +112,52 @@ model Trabajador {
   asignacionFamiliar Boolean     @default(false)
   horasSemanales  Int           @default(48)
   horasDiarias    Int           @default(8)
-  jornadaPattern  String        @default("lun_sab_8h") // lun_sab_8h | lun_vie_8h | lun_dom_8h | turno_12h | acumulativa
-  diasLaboradosMes Int          @default(26) // días reales trabajados (no siempre 30)
-  remuneracion    Float         // remuneración base mensual (o diaria si jornal)
-  tipoRemuneracion String       @default("mensual") // mensual | diario | quincenal
+  jornadaPattern  String        @default("lun_sab_8h")
+  diasLaboradosMes Int          @default(26)
+  remuneracion    Float
+  tipoRemuneracion String       @default("mensual")
   esDiscapacitado Boolean       @default(false)
   sindicalizado   Boolean       @default(false)
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
   detallesPlanilla DetallePlanilla[]
   adelantos       Adelanto[]
+
+  @@index([organizationId])
+  @@index([empresaId])
 }
 
 model Adelanto {
   id            String   @id @default(cuid())
+  organizationId String  @default("default")
   trabajadorId  String
   trabajador    Trabajador @relation(fields: [trabajadorId], references: [id], onDelete: Cascade)
-  periodo       String   // YYYY-MM del adelanto
+  periodo       String
   monto         Float
   tipo          String   // adelanto | judicial | prestamo | descuento_otros
   descripcion   String?
   fecha         DateTime @default(now())
   createdAt     DateTime @default(now())
+
+  @@index([organizationId])
 }
 
 model Planilla {
   id            String           @id @default(cuid())
+  organizationId String           @default("default")
   empresaId     String
   empresa       Empresa          @relation(fields: [empresaId], references: [id], onDelete: Cascade)
   periodo       String           // YYYY-MM
   regimen       String
   fechaGenerada DateTime         @default(now())
-  estado        String           @default("borrador") // borrador | cerrada
+  estado        String           @default("borrador")
   observaciones String?
   detalles      DetallePlanilla[]
   createdAt     DateTime         @default(now())
   updatedAt     DateTime         @updatedAt
 
   @@unique([empresaId, periodo])
+  @@index([organizationId])
 }
 
 model DetallePlanilla {
@@ -117,7 +171,6 @@ model DetallePlanilla {
   horasExtras25      Float      @default(0)
   horasExtras35      Float      @default(0)
   horasExtras100     Float      @default(0)
-  // Haberes
   remuneracionBasica Float      @default(0)
   asignacionFamiliar Float      @default(0)
   horasExtrasMonto   Float      @default(0)
@@ -125,7 +178,6 @@ model DetallePlanilla {
   gratificaciones    Float      @default(0)
   otrosHaberes       Float      @default(0)
   totalIngresos      Float      @default(0)
-  // Descuentos
   onp                Float      @default(0)
   afpAporte          Float      @default(0)
   afpPrima           Float      @default(0)
@@ -134,19 +186,18 @@ model DetallePlanilla {
   retencion5ta       Float      @default(0)
   otrosDescuentos    Float      @default(0)
   totalDescuentos    Float      @default(0)
-  // Aportaciones empleador
   essalud            Float      @default(0)
   essaludVida        Float      @default(0)
   senati             Float      @default(0)
-  // Neto
   netoPagar          Float      @default(0)
   createdAt          DateTime   @default(now())
 }
 
+// GLOBAL — normas laborales compartidas por todas las organizaciones
 model NormaLaboral {
   id          String   @id @default(cuid())
   regimen     String
-  categoria   String   // marco_legal | jornada | descansos | remuneracion | sobretiempos | beneficios | cese | aportaciones
+  categoria   String
   titulo      String
   contenido   String
   baseLegal   String
@@ -156,16 +207,19 @@ model NormaLaboral {
 }
 
 model EventoCalendario {
-  id          String    @id @default(cuid())
-  titulo      String
-  descripcion String?
-  fecha       DateTime
-  tipo        String    // pdt601 | tregistro | plame | cts | gratificacion | utilidades | general
-  recurrente  String?   // mensual | trimestral | semestral | anual
-  empresaId   String?
-  createdAt   DateTime  @default(now())
+  id              String    @id @default(cuid())
+  organizationId  String?
+  organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  titulo          String
+  descripcion     String?
+  fecha           DateTime
+  tipo            String    // pdt601 | tregistro | plame | cts | gratificacion | utilidades | general
+  recurrente      String?
+  empresaId       String?
+  createdAt       DateTime  @default(now())
 }
 
+// GLOBAL — parámetros vigentes compartidos (RMV, UIT, AFP, etc.)
 model Parametro {
   id          String   @id @default(cuid())
   clave       String   @unique

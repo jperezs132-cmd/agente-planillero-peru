@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { calcularPlanilla, type InputCalculo, type Regimen } from '@/lib/payroll-engine';
+import { getOrgId } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
+  const orgId = await getOrgId();
+  if (!orgId) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  }
   const { searchParams } = new URL(req.url);
   const empresaId = searchParams.get('empresaId');
   const planillas = await db.planilla.findMany({
-    where: empresaId ? { empresaId } : undefined,
+    where: { organizationId: orgId, ...(empresaId ? { empresaId } : {}) },
     include: {
       empresa: true,
       detalles: { include: { trabajador: true } },
@@ -17,8 +22,18 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  const orgId = await getOrgId();
+  if (!orgId) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  }
   const data = await req.json();
   const { empresaId, periodo, regimen } = data;
+
+  // Verificar que la empresa pertenece a esta organización
+  const empresa = await db.empresa.findFirst({ where: { id: empresaId, organizationId: orgId } });
+  if (!empresa) {
+    return NextResponse.json({ error: 'Empresa no encontrada' }, { status: 404 });
+  }
 
   // Verificar que no exista ya
   const existente = await db.planilla.findUnique({
@@ -30,12 +45,12 @@ export async function POST(req: NextRequest) {
 
   // Crear planilla
   const planilla = await db.planilla.create({
-    data: { empresaId, periodo, regimen, estado: 'borrador' },
+    data: { organizationId: orgId, empresaId, periodo, regimen, estado: 'borrador' },
   });
 
   // Obtener trabajadores activos de la empresa
   const trabajadores = await db.trabajador.findMany({
-    where: { empresaId, situacion: 'activo' },
+    where: { empresaId, organizationId: orgId, situacion: 'activo' },
   });
 
   // Generar detalle por cada trabajador usando el motor de cálculo

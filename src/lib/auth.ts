@@ -1,0 +1,76 @@
+import type { NextAuthOptions } from 'next-auth'
+import CredentialsProvider from 'next-auth/providers/credentials'
+import bcrypt from 'bcryptjs'
+import { db } from './db'
+
+export const authOptions: NextAuthOptions = {
+  providers: [
+    CredentialsProvider({
+      name: 'Credenciales',
+      credentials: {
+        email: { label: 'Email', type: 'email', placeholder: 'tu@empresa.pe' },
+        password: { label: 'Contraseña', type: 'password' },
+      },
+      async authorize(credentials) {
+        if (!credentials?.email || !credentials?.password) return null
+
+        const user = await db.user.findUnique({
+          where: { email: credentials.email.toLowerCase() },
+          include: { organization: true },
+        })
+
+        if (!user) return null
+
+        const valid = await bcrypt.compare(credentials.password, user.password)
+        if (!valid) return null
+
+        return {
+          id: user.id,
+          email: user.email,
+          name: user.name || user.email,
+          role: user.role,
+          organizationId: user.organizationId || '',
+        } as any
+      },
+    }),
+  ],
+  session: {
+    strategy: 'jwt',
+    maxAge: 30 * 24 * 60 * 60, // 30 días
+  },
+  callbacks: {
+    async jwt({ token, user }) {
+      if (user) {
+        token.role = (user as any).role
+        token.organizationId = (user as any).organizationId
+      }
+      return token
+    },
+    async session({ session, token }) {
+      if (session.user) {
+        ;(session.user as any).role = token.role
+        ;(session.user as any).organizationId = token.organizationId
+      }
+      return session
+    },
+  },
+  pages: {
+    signIn: '/login',
+  },
+  secret: process.env.NEXTAUTH_SECRET,
+}
+
+// Helper para obtener organizationId del usuario actual (server-side)
+export async function getOrgId(): Promise<string | null> {
+  const { getServerSession } = await import('next-auth')
+  const session = await getServerSession(authOptions)
+  const orgId = (session?.user as any)?.organizationId
+  return orgId || null
+}
+
+// Helper para super-admin (ve todas las organizaciones)
+export async function isSuperAdmin(): Promise<boolean> {
+  const { getServerSession } = await import('next-auth')
+  const session = await getServerSession(authOptions)
+  return (session?.user as any)?.role === 'super_admin'
+}

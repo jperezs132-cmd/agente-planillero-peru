@@ -1,23 +1,27 @@
 // Endpoint: /api/admin/init
-// Inicializa la base de datos con datos semilla (empresas, trabajadores, normas, parametros).
-// Solo debe ejecutarse UNA VEZ tras el primer deploy.
-// GET  /api/admin/init          -> muestra estado (sin modificar nada)
-// POST /api/admin/init          -> ejecuta seed (borra y recrea datos)
-// POST /api/admin/init?force=1  -> fuerza re-seed aunque ya existan datos
+// Inicializa la base de datos con datos semilla para SaaS multi-tenant.
+// GET  /api/admin/init          -> muestra estado
+// POST /api/admin/init          -> ejecuta seed (crea super-admin + org demo + datos)
+// POST /api/admin/init?force=1  -> fuerza re-seed
 
-import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { NextRequest, NextResponse } from 'next/server'
+import bcrypt from 'bcryptjs'
+import { db } from '@/lib/db'
 
 export async function GET() {
   try {
-    const empresasCount = await db.empresa.count();
-    const trabajadoresCount = await db.trabajador.count();
-    const normasCount = await db.normaLaboral.count();
-    const parametrosCount = await db.parametro.count();
+    const orgsCount = await db.organization.count()
+    const usersCount = await db.user.count()
+    const empresasCount = await db.empresa.count()
+    const trabajadoresCount = await db.trabajador.count()
+    const normasCount = await db.normaLaboral.count()
+    const parametrosCount = await db.parametro.count()
     return NextResponse.json({
       status: 'ok',
       database: 'connected',
       datos: {
+        organizations: orgsCount,
+        users: usersCount,
         empresas: empresasCount,
         trabajadores: trabajadoresCount,
         normas: normasCount,
@@ -25,57 +29,176 @@ export async function GET() {
       },
       instrucciones:
         'Si los contadores estan en 0, ejecuta POST /api/admin/init para sembrar datos iniciales.',
-    });
+    })
   } catch (error) {
     return NextResponse.json(
       {
         status: 'error',
-        message: 'No se pudo conectar a la base de datos. Verifica DATABASE_URL en Vercel.',
+        message: 'No se pudo conectar a la base de datos.',
         detalle: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
-    );
+    )
   }
 }
 
 export async function POST(req: NextRequest) {
-  const url = new URL(req.url);
-  const force = url.searchParams.get('force') === '1';
+  const url = new URL(req.url)
+  const force = url.searchParams.get('force') === '1'
 
   try {
-    const empresasCount = await db.empresa.count();
-    if (empresasCount > 0 && !force) {
+    const orgsCount = await db.organization.count()
+    if (orgsCount > 0 && !force) {
       return NextResponse.json(
         {
           status: 'skipped',
-          message: `Ya existen ${empresasCount} empresas. Usa ?force=1 para forzar re-seed (esto BORRARA todos los datos actuales).`,
+          message: `Ya existen ${orgsCount} organizaciones. Usa ?force=1 para forzar re-seed.`,
         },
         { status: 409 }
-      );
+      )
     }
 
-    // Limpiar tablas en orden de dependencias
-    await db.detallePlanilla.deleteMany();
-    await db.planilla.deleteMany();
-    await db.adelanto.deleteMany();
-    await db.trabajador.deleteMany();
-    await db.eventoCalendario.deleteMany();
-    await db.empresa.deleteMany();
-    await db.normaLaboral.deleteMany();
-    await db.parametro.deleteMany();
-    await db.user.deleteMany();
+    // Limpiar todo
+    await db.detallePlanilla.deleteMany()
+    await db.planilla.deleteMany()
+    await db.adelanto.deleteMany()
+    await db.trabajador.deleteMany()
+    await db.eventoCalendario.deleteMany()
+    await db.empresa.deleteMany()
+    await db.normaLaboral.deleteMany()
+    await db.parametro.deleteMany()
+    await db.user.deleteMany()
+    await db.organization.deleteMany()
 
-    // Usuario admin
+    // ============ SUPER ADMIN (tú, dueño del SaaS) ============
+    const superAdminPassword = await bcrypt.hash('Planillero2026!Pe', 10)
     await db.user.create({
       data: {
         email: 'admin@planillero.pe',
-        name: 'Administrador',
-        password: '$2a$10$placeholder',
-        role: 'admin',
+        name: 'Super Admin',
+        password: superAdminPassword,
+        role: 'super_admin',
+        organizationId: null,
       },
-    });
+    })
 
-    // Parametros vigentes (Nov 2026)
+    // ============ ORGANIZACIÓN DEMO ============
+    const demoOrg = await db.organization.create({
+      data: {
+        ruc: '20512345671',
+        razonSocial: 'Industrial del Sur S.A.C.',
+        nombreComercial: 'Indusur',
+        email: 'demo@indusur.pe',
+        telefono: '01-555-1234',
+        direccion: 'Av. Industrial 123, Lima',
+        representante: 'Carlos Mendoza Rios',
+        plan: 'pro',
+        limiteTrabajadores: 200,
+        estado: 'activa',
+        colorPrimario: '#0f766e',
+      },
+    })
+
+    // ============ USUARIO ADMIN DE LA ORG DEMO ============
+    const orgAdminPassword = await bcrypt.hash('demo1234', 10)
+    await db.user.create({
+      data: {
+        email: 'demo@indusur.pe',
+        name: 'Carlos Mendoza',
+        password: orgAdminPassword,
+        role: 'org_admin',
+        organizationId: demoOrg.id,
+      },
+    })
+
+    // ============ EMPRESA DEMO ============
+    const empresa = await db.empresa.create({
+      data: {
+        organizationId: demoOrg.id,
+        ruc: '20512345671',
+        razonSocial: 'Industrial del Sur S.A.C.',
+        nombreComercial: 'Indusur',
+        regimen: 'general728',
+        direccion: 'Av. Industrial 123, Lima',
+        actividadEcon: 'Fabricacion de productos metalicos',
+        telefono: '01-555-1234',
+        email: 'contacto@indusur.pe',
+        representante: 'Carlos Mendoza Rios',
+      },
+    })
+
+    // ============ TRABAJADORES DEMO ============
+    const trabajadoresData = [
+      {
+        dni: '70123456',
+        apellidoPaterno: 'Garcia',
+        apellidoMaterno: 'Lopez',
+        nombres: 'Juan Carlos',
+        cargo: 'Operario de Produccion',
+        fechaIngreso: new Date('2023-03-15'),
+        tipoContrato: 'indeterminado',
+        regimenPension: 'afp',
+        afp: 'Habitat',
+        bancoSueldo: 'BCP',
+        ctaBancaria: '0011-0123-020123456789',
+        hijos: 1,
+        asignacionFamiliar: true,
+        horasSemanales: 48,
+        horasDiarias: 8,
+        jornadaPattern: 'lun_sab_8h',
+        diasLaboradosMes: 26,
+        remuneracion: 1850,
+        sexo: 'M',
+      },
+      {
+        dni: '70876543',
+        apellidoPaterno: 'Quispe',
+        apellidoMaterno: 'Mamani',
+        nombres: 'Ana Lucia',
+        cargo: 'Asistente Administrativa',
+        fechaIngreso: new Date('2022-01-10'),
+        tipoContrato: 'indeterminado',
+        regimenPension: 'afp',
+        afp: 'Profuturo',
+        bancoSueldo: 'Interbank',
+        ctaBancaria: '200-1234567890',
+        hijos: 0,
+        asignacionFamiliar: false,
+        horasSemanales: 40,
+        horasDiarias: 8,
+        jornadaPattern: 'lun_vie_8h',
+        diasLaboradosMes: 22,
+        remuneracion: 2100,
+        sexo: 'F',
+      },
+      {
+        dni: '45678901',
+        apellidoPaterno: 'Chavez',
+        apellidoMaterno: 'Rios',
+        nombres: 'Pedro Martin',
+        cargo: 'Supervisor de Produccion',
+        fechaIngreso: new Date('2021-06-01'),
+        tipoContrato: 'indeterminado',
+        regimenPension: 'onp',
+        bancoSueldo: 'BBVA',
+        ctaBancaria: '0011-0145-020123456789',
+        hijos: 2,
+        asignacionFamiliar: true,
+        horasSemanales: 48,
+        horasDiarias: 8,
+        jornadaPattern: 'lun_sab_8h',
+        diasLaboradosMes: 26,
+        remuneracion: 2800,
+        sexo: 'M',
+      },
+    ]
+    await Promise.all(
+      trabajadoresData.map((t) =>
+        db.trabajador.create({ data: { ...t, organizationId: demoOrg.id, empresaId: empresa.id } as any })
+      )
+    )
+
+    // ============ PARÁMETROS VIGENTES (global) ============
     const parametros = [
       { clave: 'rmv', valor: '1230', descripcion: 'Remuneracion Minima Vital vigente', categoria: 'remuneracion', fuente: 'DS 003-2023-TR' },
       { clave: 'uit', valor: '5500', descripcion: 'Unidad Impositiva Tributaria 2026', categoria: 'tributario', fuente: 'DS 312-2025-EF' },
@@ -91,145 +214,10 @@ export async function POST(req: NextRequest) {
       { clave: 'asignacion_familiar', valor: '1230', descripcion: 'Asignacion familiar (10% RMV)', categoria: 'remuneracion', fuente: 'Ley 27571' },
       { clave: 'senati', valor: '0.75', descripcion: 'Aporte SENATI (%) - solo regimen industrial', categoria: 'aportaciones', fuente: 'Ley 27978' },
       { clave: 'ir_quinta_escala', valor: '8,14,17,20,30', descripcion: 'Escalas IR 5ta categoria (%)', categoria: 'tributario', fuente: 'Art 53 LIR' },
-    ];
-    await Promise.all(parametros.map((p) => db.parametro.create({ data: p })));
+    ]
+    await Promise.all(parametros.map((p) => db.parametro.create({ data: p })))
 
-    // Empresas
-    const empresasData = [
-      {
-        ruc: '20512345671',
-        razonSocial: 'Industrial del Sur S.A.C.',
-        nombreComercial: 'Indusur',
-        regimen: 'general728',
-        direccion: 'Av. Industrial 123, Lima',
-        actividadEcon: 'Fabricacion de productos metalicos',
-        telefono: '01-555-1234',
-        email: 'contacto@indusur.pe',
-        representante: 'Carlos Mendoza Rios',
-      },
-      {
-        ruc: '20587654321',
-        razonSocial: 'Agroexportadora Campos Verdes S.A.C.',
-        nombreComercial: 'Campos Verdes',
-        regimen: 'agrario',
-        direccion: 'Carretera Panamericana Sur Km 200, Ica',
-        actividadEcon: 'Cultivo de esparragos y uva',
-        telefono: '056-234-5678',
-        email: 'rrhh@camposverdes.pe',
-        representante: 'Maria Quispe Flores',
-      },
-      {
-        ruc: '20599988771',
-        razonSocial: 'Constructora Andina S.A.C.',
-        nombreComercial: 'Constructora Andina',
-        regimen: 'construccion',
-        direccion: 'Av. Javier Prado 500, Lima',
-        actividadEcon: 'Construccion de edificaciones',
-        telefono: '01-444-5566',
-        email: 'rrhh@constructoraandina.pe',
-        representante: 'Jorge Ramirez Soto',
-      },
-    ];
-    const empresasCreadas = await Promise.all(
-      empresasData.map((e) => db.empresa.create({ data: e }))
-    );
-
-    // Trabajadores
-    const trabajadoresData: Array<{
-      dni: string;
-      nombres: string;
-      apellidoPaterno: string;
-      apellidoMaterno: string;
-      empresaId: string;
-      cargo: string;
-      fechaIngreso: Date;
-      tipoContrato: string;
-      regimenPension: string;
-      afp?: string;
-      bancoSueldo?: string;
-      ctaBancaria?: string;
-      situacion: string;
-      hijos: number;
-      asignacionFamiliar: boolean;
-      horasSemanales: number;
-      horasDiarias: number;
-      jornadaPattern: string;
-      diasLaboradosMes: number;
-      remuneracion: number;
-      sexo?: string;
-    }> = [
-      {
-        dni: '70123456',
-        apellidoPaterno: 'Garcia',
-        apellidoMaterno: 'Lopez',
-        nombres: 'Juan Carlos',
-        empresaId: empresasCreadas[0].id,
-        cargo: 'Operario de Produccion',
-        fechaIngreso: new Date('2023-03-15'),
-        tipoContrato: 'indeterminado',
-        regimenPension: 'afp',
-        afp: 'Habitat',
-        bancoSueldo: 'BCP',
-        ctaBancaria: '0011-0123-020123456789',
-        situacion: 'activo',
-        hijos: 1,
-        asignacionFamiliar: true,
-        horasSemanales: 48,
-        horasDiarias: 8,
-        jornadaPattern: 'lun_sab_8h',
-        diasLaboradosMes: 26,
-        remuneracion: 1850,
-        sexo: 'M',
-      },
-      {
-        dni: '70876543',
-        apellidoPaterno: 'Quispe',
-        apellidoMaterno: 'Mamani',
-        nombres: 'Ana Lucia',
-        empresaId: empresasCreadas[0].id,
-        cargo: 'Asistente Administrativa',
-        fechaIngreso: new Date('2022-01-10'),
-        tipoContrato: 'indeterminado',
-        regimenPension: 'afp',
-        afp: 'Profuturo',
-        bancoSueldo: 'Interbank',
-        ctaBancaria: '200-1234567890',
-        situacion: 'activo',
-        hijos: 0,
-        asignacionFamiliar: false,
-        horasSemanales: 40,
-        horasDiarias: 8,
-        jornadaPattern: 'lun_vie_8h',
-        diasLaboradosMes: 22,
-        remuneracion: 2100,
-        sexo: 'F',
-      },
-      {
-        dni: '45678901',
-        apellidoPaterno: 'Chavez',
-        apellidoMaterno: 'Rios',
-        nombres: 'Pedro Martin',
-        empresaId: empresasCreadas[1].id,
-        cargo: 'Operario Agricola',
-        fechaIngreso: new Date('2024-01-05'),
-        tipoContrato: 'indeterminado',
-        regimenPension: 'onp',
-        bancoSueldo: 'BBVA',
-        ctaBancaria: '0011-0145-020123456789',
-        situacion: 'activo',
-        hijos: 2,
-        asignacionFamiliar: true,
-        horasSemanales: 56,
-        horasDiarias: 8,
-        jornadaPattern: 'lun_dom_8h',
-        diasLaboradosMes: 30,
-        remuneracion: 1230,
-        sexo: 'M',
-      },
-    ];
-    await Promise.all(trabajadoresData.map((t) => db.trabajador.create({ data: t })));
-
-    // Normas laborales principales
+    // ============ NORMAS LABORALES (global) ============
     const normas = [
       {
         regimen: 'general728',
@@ -285,10 +273,10 @@ export async function POST(req: NextRequest) {
         ejemplo: 'Remuneracion S/ 2,000 con Habitat: 10%+1.14%+1.37% = S/ 250.20 de descuento AFP.',
         orden: 6,
       },
-    ];
-    await Promise.all(normas.map((n) => db.normaLaboral.create({ data: n })));
+    ]
+    await Promise.all(normas.map((n) => db.normaLaboral.create({ data: n })))
 
-    // Eventos de calendario tributario
+    // ============ EVENTOS DE CALENDARIO (global) ============
     const eventos = [
       {
         titulo: 'PDT-601 Noviembre 2026',
@@ -313,28 +301,41 @@ export async function POST(req: NextRequest) {
       },
       {
         titulo: 'Gratificacion Navidad 2026',
-        descripcion: 'Pago de gratificacion por Navidad (debe pagarse hasta 15 de diciembre).',
+        descripcion: 'Pago de gratificacion por Navidad (hasta 15 de diciembre).',
         fecha: new Date('2026-12-15'),
         tipo: 'gratificacion',
         recurrente: 'anual',
       },
-    ];
-    await Promise.all(eventos.map((e) => db.eventoCalendario.create({ data: e })));
+    ]
+    await Promise.all(eventos.map((e) => db.eventoCalendario.create({ data: e })))
 
     return NextResponse.json({
       status: 'ok',
-      message: 'Base de datos inicializada correctamente.',
+      message: 'Base de datos inicializada correctamente (multi-tenant v2).',
       datos: {
-        empresas: empresasCreadas.length,
+        organizations: 1,
+        users: 2,
+        empresas: 1,
         trabajadores: trabajadoresData.length,
         normas: normas.length,
         parametros: parametros.length,
         eventos: eventos.length,
-        adminEmail: 'admin@planillero.pe',
       },
-    });
+      credenciales: {
+        super_admin: {
+          email: 'admin@planillero.pe',
+          password: 'Planillero2026!Pe',
+          role: 'super_admin (ve todas las organizaciones)',
+        },
+        org_demo: {
+          email: 'demo@indusur.pe',
+          password: 'demo1234',
+          role: 'org_admin (solo ve su organizacion)',
+        },
+      },
+    })
   } catch (error) {
-    console.error('[init] Error:', error);
+    console.error('[init] Error:', error)
     return NextResponse.json(
       {
         status: 'error',
@@ -342,6 +343,6 @@ export async function POST(req: NextRequest) {
         detalle: error instanceof Error ? error.message : String(error),
       },
       { status: 500 }
-    );
+    )
   }
 }
