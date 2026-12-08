@@ -19,11 +19,15 @@ interface TrabajadorImportado {
   apellidoPaterno: string;
   apellidoMaterno: string;
   cargo: string;
+  area?: string;
   remuneracion: number;
   regimenPension: string;
   afp: string;
+  cuspp: string;
   fechaIngreso: string;
   hijos: number;
+  bancoSueldo?: string;
+  ctaBancaria?: string;
   empresaId: string;
   _estado?: 'ok' | 'error';
   _mensaje?: string;
@@ -62,11 +66,15 @@ export function ImportarExcel() {
         apellidoPaterno: row.apellidopaterno || row.apellido_paterno || row.apellido || '',
         apellidoMaterno: row.apellidomaterno || row.apellido_materno || '',
         cargo: row.cargo || row.puesto || '',
+        area: row.area || row.departamento || '',
         remuneracion: parseFloat(row.remuneracion || row.sueldo || '0') || 0,
         regimenPension: (row.regimenpension || row.pension || row.sistema || 'onp').toLowerCase(),
         afp: row.afp || '',
+        cuspp: (row.cuspp || row.codigocussp || row.cussp || '').toString().toUpperCase(),
         fechaIngreso: (row.fechaingreso || row.ingreso || new Date().toISOString().slice(0, 10)).toString(),
         hijos: parseInt(row.hijos || '0') || 0,
+        bancoSueldo: row.banco || row.bancosueldo || '',
+        ctaBancaria: row.ctabancaria || row.cuenta || row.numerocuenta || '',
         empresaId,
       });
     }
@@ -98,11 +106,15 @@ export function ImportarExcel() {
         apellidoPaterno: row.apellidopaterno || row.apellido_paterno || row.apellido || '',
         apellidoMaterno: row.apellidomaterno || row.apellido_materno || '',
         cargo: row.cargo || row.puesto || '',
+        area: row.area || row.departamento || '',
         remuneracion: parseFloat(row.remuneracion || row.sueldo || '0') || 0,
         regimenPension: (row.regimenpension || row.pension || row.sistema || 'onp').toLowerCase(),
         afp: row.afp || '',
+        cuspp: (row.cuspp || row.codigocussp || row.cussp || '').toString().toUpperCase(),
         fechaIngreso: fecha || new Date().toISOString().slice(0, 10),
         hijos: parseInt(row.hijos || '0') || 0,
+        bancoSueldo: row.banco || row.bancosueldo || '',
+        ctaBancaria: row.ctabancaria || row.cuenta || row.numerocuenta || '',
         empresaId,
       });
     }
@@ -179,9 +191,13 @@ export function ImportarExcel() {
             apellidoPaterno: t.apellidoPaterno,
             apellidoMaterno: t.apellidoMaterno,
             cargo: t.cargo,
+            area: t.area || null,
             remuneracion: t.remuneracion,
             regimenPension: t.regimenPension === 'afp' ? 'afp' : 'onp',
             afp: t.regimenPension === 'afp' ? (t.afp || 'Habitat') : null,
+            cuspp: t.cuspp || null,
+            bancoSueldo: t.bancoSueldo || null,
+            ctaBancaria: t.ctaBancaria || null,
             fechaIngreso: t.fechaIngreso,
             hijos: t.hijos,
             asignacionFamiliar: t.hijos > 0,
@@ -204,16 +220,28 @@ export function ImportarExcel() {
 
   function descargarPlantillaExcel() {
     const ws = XLSX.utils.aoa_to_sheet([
-      ['DNI', 'Apellido Paterno', 'Apellido Materno', 'Nombres', 'Cargo', 'Área', 'Remuneracion', 'RegimenPension', 'AFP', 'FechaIngreso', 'Hijos'],
-      ['44567890', 'Vargas', 'Mendoza', 'Ana Lucia', 'Contadora', 'Administración', 3000, 'afp', 'Habitat', '2023-01-15', 2],
-      ['44567891', 'Ramos', 'Quispe', 'Pedro Martin', 'Operario', 'Producción', 1230, 'onp', '', '2023-01-15', 0],
-      ['44567892', 'Chavez', 'Loayza', 'Maria Elena', 'Asistente', 'Logística', 1850, 'afp', 'Prima', '2024-03-01', 1],
-      ['44567893', 'Mendoza', 'Rios', 'Carlos Alberto', 'Supervisor', 'Producción', 2500, 'afp', 'Integra', '2022-06-10', 0],
+      ['DNI', 'Apellido Paterno', 'Apellido Materno', 'Nombres', 'Cargo', 'Area', 'Remuneracion', 'RegimenPension', 'AFP', 'CUSPP', 'FechaIngreso', 'Hijos', 'Banco', 'CtaBancaria'],
+      ['44567890', 'Vargas', 'Mendoza', 'Ana Lucia', 'Asistente Contable', 'Contabilidad', 1700, 'afp', 'Profuturo', 'A1234567890', '2023-01-15', 0, 'BCP', '0011-0123-020123456789'],
+      ['44567891', 'Janique', 'Beraun', 'Leydy Valeria', 'Asistente Contable', 'Contabilidad', 1700, 'afp', 'Integra', 'B9876543210', '2023-01-15', 0, 'BBVA', '0011-0145-020123456789'],
+      ['44567892', 'Chavez', 'Loayza', 'Maria Elena', 'Operario', 'Produccion', 1230, 'onp', '', '', '2024-03-01', 1, 'Interbank', '200-1234567890'],
+      ['44567893', 'Mendoza', 'Rios', 'Carlos Alberto', 'Supervisor', 'Produccion', 2500, 'afp', 'Integra', 'C5555555555', '2022-06-10', 0, 'BCP', '194-1234567890'],
+      ['', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', 'INSTRUCCIONES:', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '1. No cambies los nombres de las columnas (fila 1)', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '2. DNI: 8 digitos sin puntos ni guiones', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '3. RegimenPension: onp o afp (minusculas)', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '4. AFP: Habitat, Integra, Prima o Profuturo (solo si regimen=afp)', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '5. CUSPP: 11 caracteres, se autogenera en mayusculas', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '6. FechaIngreso: YYYY-MM-DD (ej: 2023-01-15)', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '7. Remuneracion: minimo S/ 1,230 (RMV vigente)', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '8. Hijos menores: entero (0 si no tiene)', '', '', '', '', '', '', '', '', '', '', '', ''],
+      ['', '9. Banco y CtaBancaria: opcionales', '', '', '', '', '', '', '', '', '', '', '', ''],
     ]);
     // Ajustar anchos de columna
     ws['!cols'] = [
-      { wch: 12 }, { wch: 18 }, { wch: 18 }, { wch: 20 }, { wch: 18 }, { wch: 15 },
-      { wch: 13 }, { wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 8 }
+      { wch: 12 }, { wch: 18 }, { wch: 18 }, { wch: 20 }, { wch: 22 }, { wch: 16 },
+      { wch: 13 }, { wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 14 }, { wch: 8 },
+      { wch: 12 }, { wch: 22 }
     ];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, 'Trabajadores');
@@ -222,9 +250,10 @@ export function ImportarExcel() {
 
   function descargarPlantillaCSV() {
     const csv = [
-      'DNI|ApellidoPaterno|ApellidoMaterno|Nombres|Cargo|Remuneracion|RegimenPension|AFP|FechaIngreso|Hijos',
-      '44567890|Vargas|Mendoza|Ana Lucia|Contadora|3000|afp|Habitat|2023-01-15|2',
-      '44567891|Ramos|Quispe|Pedro Martin|Operario|1230|onp||2023-01-15|0',
+      'DNI|ApellidoPaterno|ApellidoMaterno|Nombres|Cargo|Area|Remuneracion|RegimenPension|AFP|CUSPP|FechaIngreso|Hijos|Banco|CtaBancaria',
+      '44567890|Vargas|Mendoza|Ana Lucia|Asistente Contable|Contabilidad|1700|afp|Profuturo|A1234567890|2023-01-15|0|BCP|0011-0123-020123456789',
+      '44567891|Janique|Beraun|Leydy Valeria|Asistente Contable|Contabilidad|1700|afp|Integra|B9876543210|2023-01-15|0|BBVA|0011-0145-020123456789',
+      '44567892|Chavez|Loayza|Maria Elena|Operario|Produccion|1230|onp|||2024-03-01|1|Interbank|200-1234567890',
     ].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -251,11 +280,11 @@ export function ImportarExcel() {
         <FileDown className="h-4 w-4" />
         <AlertTitle>Formato del archivo</AlertTitle>
         <AlertDescription className="text-xs space-y-1">
-          <p>Acepta archivos <strong>.xlsx</strong> (Excel) o <strong>.csv</strong>. Columnas requeridas:</p>
+          <p>Acepta archivos <strong>.xlsx</strong> (Excel) o <strong>.csv</strong>. Columnas:</p>
           <p className="font-mono text-[10px] bg-muted p-2 rounded">
-            DNI · ApellidoPaterno · ApellidoMaterno · Nombres · Cargo · Remuneracion · RegimenPension (onp/afp) · AFP · FechaIngreso (YYYY-MM-DD) · Hijos
+            DNI · ApellidoPaterno · ApellidoMaterno · Nombres · Cargo · Area · Remuneracion · RegimenPension (onp/afp) · AFP · CUSPP · FechaIngreso (YYYY-MM-DD) · Hijos · Banco · CtaBancaria
           </p>
-          <p>La <strong>Remuneración</strong> debe ser ≥ S/ 1,230 (RMV vigente).</p>
+          <p>Campos mínimos: <strong>DNI, Nombres, ApellidoPaterno, Remuneracion, FechaIngreso</strong>. Los demás son opcionales. Remuneración ≥ S/ 1,230.</p>
         </AlertDescription>
       </Alert>
 
