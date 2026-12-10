@@ -2,6 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 
+// Helper robusto (hashSync evita problemas de Promise en serverless)
+function hashPassword(plain: string): string {
+  const salt = bcrypt.genSaltSync(10)
+  const hash = bcrypt.hashSync(plain, salt)
+  if (!hash) throw new Error('bcrypt.hashSync devolvio null')
+  return hash
+}
+
 // POST /api/auth/register — Registro público de nueva organización + usuario admin
 export async function POST(req: NextRequest) {
   try {
@@ -35,7 +43,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Crear organización + usuario admin en transacción
-    const hashedPassword = await bcrypt.hash(password, 10)
+    const hashedPassword = hashPassword(password)
 
     const organization = await db.organization.create({
       data: {

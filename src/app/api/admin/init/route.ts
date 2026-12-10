@@ -8,6 +8,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 
+// Helper robusto para hashear contraseñas (hashSync evita problemas de Promise en serverless)
+function hashPassword(plain: string): string {
+  const salt = bcrypt.genSaltSync(10)
+  const hash = bcrypt.hashSync(plain, salt)
+  if (!hash) throw new Error('bcrypt.hashSync devolvio null')
+  return hash
+}
+
 export async function GET() {
   try {
     const orgsCount = await db.organization.count()
@@ -71,7 +79,7 @@ export async function POST(req: NextRequest) {
     await db.organization.deleteMany()
 
     // ============ SUPER ADMIN (tú, dueño del SaaS) ============
-    const superAdminPassword = await bcrypt.hash('Planillero2026!Pe', 10)
+    const superAdminPassword = hashPassword('Planillero2026!Pe')
     await db.user.create({
       data: {
         email: 'admin@planillero.pe',
@@ -100,7 +108,7 @@ export async function POST(req: NextRequest) {
     })
 
     // ============ USUARIO ADMIN DE LA ORG DEMO ============
-    const orgAdminPassword = await bcrypt.hash('demo1234', 10)
+    const orgAdminPassword = hashPassword('demo1234')
     await db.user.create({
       data: {
         email: 'demo@indusur.pe',

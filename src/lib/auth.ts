@@ -21,7 +21,8 @@ export const authOptions: NextAuthOptions = {
 
         if (!user) return null
 
-        const valid = await bcrypt.compare(credentials.password, user.password)
+        // Usar compareSync (más robusto en serverless que compare async)
+        const valid = bcrypt.compareSync(credentials.password, user.password)
         if (!valid) return null
 
         return {
