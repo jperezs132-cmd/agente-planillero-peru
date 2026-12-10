@@ -80,6 +80,7 @@ export async function POST(req: NextRequest) {
 
     // ============ SUPER ADMIN (tú, dueño del SaaS) ============
     const superAdminPassword = hashPassword('Planillero2026!Pe')
+    const now = new Date()
     await db.user.create({
       data: {
         email: 'admin@planillero.pe',
@@ -87,6 +88,8 @@ export async function POST(req: NextRequest) {
         password: superAdminPassword,
         role: 'super_admin',
         organizationId: null,
+        createdAt: now,
+        updatedAt: now,
       },
     })
 
@@ -104,8 +107,16 @@ export async function POST(req: NextRequest) {
         limiteTrabajadores: 200,
         estado: 'activa',
         colorPrimario: '#0f766e',
+        createdAt: now,
+        updatedAt: now,
       },
     })
+
+    // Verificar que la organización se creó correctamente
+    const orgCheck = await db.organization.findUnique({ where: { id: demoOrg.id } })
+    if (!orgCheck) {
+      throw new Error(`Organization no fue creada correctamente - id: ${demoOrg.id}`)
+    }
 
     // ============ USUARIO ADMIN DE LA ORG DEMO ============
     const orgAdminPassword = hashPassword('demo1234')
@@ -116,6 +127,8 @@ export async function POST(req: NextRequest) {
         password: orgAdminPassword,
         role: 'org_admin',
         organizationId: demoOrg.id,
+        createdAt: now,
+        updatedAt: now,
       },
     })
 
@@ -132,6 +145,8 @@ export async function POST(req: NextRequest) {
         telefono: '01-555-1234',
         email: 'contacto@indusur.pe',
         representante: 'Carlos Mendoza Rios',
+        createdAt: now,
+        updatedAt: now,
       },
     })
 
@@ -202,7 +217,7 @@ export async function POST(req: NextRequest) {
     ]
     await Promise.all(
       trabajadoresData.map((t) =>
-        db.trabajador.create({ data: { ...t, organizationId: demoOrg.id, empresaId: empresa.id } as any })
+        db.trabajador.create({ data: { ...t, organizationId: demoOrg.id, empresaId: empresa.id, createdAt: now, updatedAt: now } as any })
       )
     )
 
