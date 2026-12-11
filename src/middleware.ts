@@ -7,7 +7,7 @@ export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   // Rutas públicas — no requieren autenticación
-  const publicPaths = ['/login', '/register', '/api/auth', '/api/admin/init']
+  const publicPaths = ['/login', '/register', '/forgot-password', '/reset-password', '/api/auth', '/api/admin/init']
   const isPublic = publicPaths.some((p) => pathname.startsWith(p))
 
   if (isPublic) {
@@ -43,6 +43,6 @@ export const config = {
      * - api/admin/init (endpoint de inicialización)
      * - login, register (páginas de auth)
      */
-    '/((?!_next/static|_next/image|favicon.ico|logo.svg|api/auth|api/admin/init|login|register).*)',
+    '/((?!_next/static|_next/image|favicon.ico|logo.svg|api/auth|api/admin/init|login|register|forgot-password|reset-password).*)',
   ],
 }

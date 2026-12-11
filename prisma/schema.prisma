@@ -52,7 +52,21 @@ model User {
   organization    Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   // Si role=super_admin, organizationId es null (accede a todas)
   createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  updatedAt       DateTime @default(now()) @updatedAt
+  passwordResets  PasswordReset[]
+}
+
+// ============ RECUPERACIÓN DE CONTRASEÑA ============
+model PasswordReset {
+  id        String   @id @default(cuid())
+  email     String
+  token     String   @unique
+  usado     Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User?    @relation(fields: [email], references: [email], onDelete: Cascade)
+
+  @@index([email])
 }
 
 // ============ EMPRESA (dentro de una organización) ============

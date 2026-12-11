@@ -84,11 +84,19 @@ export default function LoginPage() {
               )}
             </Button>
           </form>
-          <div className="mt-6 text-center text-sm text-muted-foreground">
-            ¿No tienes cuenta?{' '}
-            <Link href="/register" className="text-teal-600 hover:underline font-medium">
-              Registra tu empresa
+          <div className="mt-6 space-y-2 text-center text-sm">
+            <Link
+              href="/forgot-password"
+              className="text-muted-foreground hover:text-teal-600 block"
+            >
+              ¿Olvidaste tu contraseña?
             </Link>
+            <div className="text-muted-foreground">
+              ¿No tienes cuenta?{' '}
+              <Link href="/register" className="text-teal-600 hover:underline font-medium">
+                Registra tu empresa
+              </Link>
+            </div>
           </div>
         </CardContent>
       </Card>
