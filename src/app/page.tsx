@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
-import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase, ScrollText, Bell, Settings, LogOut, Loader2, UserCircle } from 'lucide-react';
+import { LayoutDashboard, Building2, Users, FileText, Calculator, BookOpen, Calendar, Gift, FileSpreadsheet, Menu, X, ShieldCheck, TableIcon, Layers, ChevronRight, Search, CalendarDays, Briefcase, ScrollText, Bell, Settings, LogOut, Loader2, UserCircle, Crown } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Dashboard } from '@/components/planillero/dashboard';
@@ -166,6 +166,18 @@ export default function Home() {
                 <div className="text-[10px] text-emerald-100">{(session.user as any)?.role === 'super_admin' ? 'Super Admin' : 'Admin Org'}</div>
               </div>
             </div>
+            {(session.user as any)?.role === 'super_admin' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="text-white hover:bg-white/20 h-8 gap-1"
+                onClick={() => router.push('/admin')}
+                title="Panel Super Admin"
+              >
+                <Crown className="h-4 w-4" />
+                <span className="hidden md:inline">Admin</span>
+              </Button>
+            )}
             <Button
               variant="ghost"
               size="sm"
