@@ -102,18 +102,18 @@ export default function ForgotPasswordPage() {
             </p>
             <div className="flex flex-col gap-1.5 text-xs">
               <a
-                href="https://wa.me/51999888777"
+                href="https://wa.me/51910080454"
                 target="_blank"
                 rel="noopener"
                 className="flex items-center gap-2 text-green-600 hover:underline justify-center"
               >
-                <MessageCircle className="h-3 w-3" /> WhatsApp: +51 999 888 777
+                <MessageCircle className="h-3 w-3" /> WhatsApp: 910 080 454
               </a>
               <a
-                href="tel:015551234"
+                href="tel:+51910080454"
                 className="flex items-center gap-2 text-slate-600 hover:underline justify-center"
               >
-                <Phone className="h-3 w-3" /> 01-555-1234
+                <Phone className="h-3 w-3" /> 910 080 454
               </a>
             </div>
           </div>
