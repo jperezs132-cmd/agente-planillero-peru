@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Building2, Users, FileText, BookOpen, Wallet, TrendingUp } from 'lucide-react';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, Legend, CartesianGrid } from 'recharts';
@@ -21,10 +22,34 @@ const COLORS = ['#0a7d28', '#0891b2', '#d97706', '#7c3aed', '#dc2626', '#475569'
 
 export function Dashboard() {
   const [data, setData] = useState<DashboardData | null>(null);
+  const [error, setError] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
-    fetch('/api/dashboard').then(r => r.json()).then(setData);
+    fetch('/api/dashboard')
+      .then(r => {
+        if (r.status === 401) {
+          // Sesión inválida — redirigir a login
+          window.location.href = '/login';
+          return;
+        }
+        if (!r.ok) {
+          throw new Error('Error al cargar datos');
+        }
+        return r.json();
+      })
+      .then(d => { if (d) setData(d); })
+      .catch(() => setError(true));
   }, []);
+
+  if (error) {
+    return (
+      <div className="text-center py-12 space-y-2">
+        <p className="text-muted-foreground">No se pudieron cargar los datos del dashboard.</p>
+        <p className="text-xs text-muted-foreground">Verifica que tienes permisos. Si el problema persiste, cierra sesión y vuelve a entrar.</p>
+      </div>
+    );
+  }
 
   if (!data) return <div className="text-center py-12 text-muted-foreground">Cargando dashboard...</div>;
 
@@ -37,12 +62,12 @@ export function Dashboard() {
     jornal: 'Jornal',
   };
 
-  const empresasData = data.empresasPorRegimen.map(e => ({
+  const empresasData = (data.empresasPorRegimen || []).map(e => ({
     name: REGIMEN_LABELS_CORTOS[e.regimen] || e.regimen,
     value: e._count,
   }));
 
-  const trabajadoresData = Object.entries(data.trabPorRegimen).map(([r, count]) => ({
+  const trabajadoresData = Object.entries(data.trabPorRegimen || {}).map(([r, count]) => ({
     regimen: REGIMEN_LABELS_CORTOS[r] || r,
     trabajadores: count,
   }));
