@@ -95,3 +95,32 @@ export async function isSuperAdmin(): Promise<boolean> {
     return false
   }
 }
+
+// ---------------------------------------------------------------------------
+// Alcance de acceso a datos
+// - Usuario normal: solo su organizacion
+// - super_admin: todas las organizaciones (solo lectura/gestion)
+// - Sin sesion o sin organizacion: sin acceso
+// ---------------------------------------------------------------------------
+export type AuthScope = { authenticated: boolean; superAdmin: boolean; orgId: string | null }
+
+export async function getAuthScope(): Promise<AuthScope> {
+  try {
+    const session = await getServerSession(authOptions)
+    if (!session?.user) return { authenticated: false, superAdmin: false, orgId: null }
+    const superAdmin = (session.user as any).role === 'super_admin'
+    const orgId = await getOrgId()
+    return { authenticated: true, superAdmin, orgId }
+  } catch (e) {
+    console.error('[getAuthScope] Error:', e)
+    return { authenticated: false, superAdmin: false, orgId: null }
+  }
+}
+
+// Filtro Prisma para limitar consultas por organizacion. null = sin acceso (responder 401).
+export function scopeWhere(scope: AuthScope): { organizationId?: string } | null {
+  if (!scope.authenticated) return null
+  if (scope.superAdmin) return {}
+  if (!scope.orgId) return null
+  return { organizationId: scope.orgId }
+}

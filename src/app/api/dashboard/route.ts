@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getOrgId, isSuperAdmin } from '@/lib/auth'
+import { getAuthScope } from '@/lib/auth'
 
 export async function GET() {
-  const orgId = await getOrgId()
-  if (!orgId) {
+  const auth = await getAuthScope()
+  if (!auth.authenticated || (!auth.superAdmin && !auth.orgId)) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
-  const superAdmin = await isSuperAdmin()
+  const superAdmin = auth.superAdmin
+  const orgId = auth.orgId as string
 
   const [empresas, trabajadores, planillas, normas] = await Promise.all([
     db.empresa.count({ where: superAdmin ? {} : { organizationId: orgId } }),

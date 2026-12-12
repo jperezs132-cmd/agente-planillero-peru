@@ -1,10 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getAuthScope, scopeWhere } from '@/lib/auth';
 
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const scope = scopeWhere(await getAuthScope());
+  if (!scope) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const { id } = await params;
-  const t = await db.trabajador.findUnique({
-    where: { id },
+  const t = await db.trabajador.findFirst({
+    where: { id, ...scope },
     include: { empresa: true, detallesPlanilla: { include: { planilla: true }, orderBy: { createdAt: 'desc' }, take: 12 } },
   });
   if (!t) return NextResponse.json({ error: 'No encontrado' }, { status: 404 });
@@ -12,10 +15,12 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
 }
 
 export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const scope = scopeWhere(await getAuthScope());
+  if (!scope) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const { id } = await params;
   const data = await req.json();
-  const t = await db.trabajador.update({
-    where: { id },
+  const r = await db.trabajador.updateMany({
+    where: { id, ...scope },
     data: {
       dni: data.dni,
       nombres: data.nombres,
@@ -45,11 +50,15 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       direccion: data.direccion,
     },
   });
-  return NextResponse.json(t);
+  if (r.count === 0) return NextResponse.json({ error: 'No encontrado' }, { status: 404 });
+  return NextResponse.json(await db.trabajador.findFirst({ where: { id, ...scope } }));
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const scope = scopeWhere(await getAuthScope());
+  if (!scope) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const { id } = await params;
-  await db.trabajador.delete({ where: { id } });
+  const r = await db.trabajador.deleteMany({ where: { id, ...scope } });
+  if (r.count === 0) return NextResponse.json({ error: 'No encontrado' }, { status: 404 });
   return NextResponse.json({ ok: true });
 }
