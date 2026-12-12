@@ -1,4 +1,5 @@
 import type { NextAuthOptions } from 'next-auth'
+import { getServerSession } from 'next-auth'  // static import (no dynamic)
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { db } from './db'
@@ -63,15 +64,23 @@ export const authOptions: NextAuthOptions = {
 
 // Helper para obtener organizationId del usuario actual (server-side)
 export async function getOrgId(): Promise<string | null> {
-  const { getServerSession } = await import('next-auth')
-  const session = await getServerSession(authOptions)
-  const orgId = (session?.user as any)?.organizationId
-  return orgId || null
+  try {
+    const session = await getServerSession(authOptions)
+    const orgId = (session?.user as any)?.organizationId
+    return orgId || null
+  } catch (e) {
+    console.error('[getOrgId] Error:', e)
+    return null
+  }
 }
 
 // Helper para super-admin (ve todas las organizaciones)
 export async function isSuperAdmin(): Promise<boolean> {
-  const { getServerSession } = await import('next-auth')
-  const session = await getServerSession(authOptions)
-  return (session?.user as any)?.role === 'super_admin'
+  try {
+    const session = await getServerSession(authOptions)
+    return (session?.user as any)?.role === 'super_admin'
+  } catch (e) {
+    console.error('[isSuperAdmin] Error:', e)
+    return false
+  }
 }
