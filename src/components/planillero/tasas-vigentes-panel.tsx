@@ -34,9 +34,16 @@ export function TasasVigentesPanel({ onConfigClick }: { onConfigClick: () => voi
   useEffect(() => {
     let cancelled = false;
     fetch('/api/parametros')
-      .then(r => r.json())
+      .then(r => {
+        if (!r.ok) throw new Error('error');
+        return r.json();
+      })
       .then((data: Parametro[]) => {
         if (cancelled) return;
+        if (!Array.isArray(data)) {
+          setLoading(false);
+          return;
+        }
         const map: Record<string, string> = {};
         data.forEach(p => { map[p.clave] = p.valor; });
         setParams(map);
