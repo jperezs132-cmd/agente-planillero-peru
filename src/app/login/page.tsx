@@ -120,10 +120,10 @@ export default function LoginPage() {
                 <Phone className="h-3 w-3" /> 910 080 454
               </a>
               <a
-                href="mailto:agenteplanillero.pe@gmail.com"
+                href="mailto:jjps9411@gmail.com"
                 className="flex items-center gap-2 text-slate-600 hover:underline"
               >
-                <Mail className="h-3 w-3" /> agenteplanillero.pe@gmail.com
+                <Mail className="h-3 w-3" /> jjps9411@gmail.com
               </a>
             </div>
           </div>
