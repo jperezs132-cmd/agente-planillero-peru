@@ -28,11 +28,6 @@ export function Dashboard() {
   useEffect(() => {
     fetch('/api/dashboard')
       .then(r => {
-        if (r.status === 401) {
-          // Sesión inválida — redirigir a login
-          window.location.href = '/login';
-          return;
-        }
         if (!r.ok) {
           throw new Error('Error al cargar datos');
         }
