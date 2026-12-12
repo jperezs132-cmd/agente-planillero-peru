@@ -13,6 +13,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { FileText, Plus, Trash2, Printer, FileSpreadsheet } from 'lucide-react';
 import { toast } from 'sonner';
 import { REGIMENES_INFO } from '@/lib/payroll-engine';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface Planilla {
   id: string;
@@ -44,14 +45,12 @@ export function PlanillasManager() {
 
   async function load() {
     setLoading(true);
-    const res = await fetch('/api/planillas');
-    const data = await res.json();
+    const data = await apiFetchArray('/api/planillas');
     setPlanillas(data);
     setLoading(false);
   }
   async function loadEmpresas() {
-    const res = await fetch('/api/empresas');
-    setEmpresas(await res.json());
+    setEmpresas(await apiFetchArray('/api/empresas'));
   }
 
   async function generar() {

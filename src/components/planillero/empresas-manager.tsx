@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Building2, Plus, Pencil, Trash2, Users, FileText, Search, CheckCircle2, Loader2, AlertTriangle, Info } from 'lucide-react';
 import { toast } from 'sonner';
 import { REGIMENES_INFO, type Regimen } from '@/lib/payroll-engine';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface Empresa {
   id: string;
@@ -119,8 +120,7 @@ export function EmpresasManager({ onSelectEmpresa }: { onSelectEmpresa: (id: str
 
   async function load() {
     setLoading(true);
-    const res = await fetch('/api/empresas');
-    const data = await res.json();
+    const data = await apiFetchArray('/api/empresas');
     setEmpresas(data);
     setLoading(false);
   }

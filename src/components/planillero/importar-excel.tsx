@@ -12,6 +12,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { FileSpreadsheet, Upload, Download, CheckCircle2, AlertTriangle, FileDown } from 'lucide-react';
 import { toast } from 'sonner';
 import * as XLSX from 'xlsx';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface TrabajadorImportado {
   dni: string;
@@ -41,7 +42,7 @@ export function ImportarExcel() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   useState(() => {
-    fetch('/api/empresas').then(r => r.json()).then(setEmpresas);
+    apiFetchArray('/api/empresas').then(setEmpresas);
   });
 
   function parseCSV(text: string): TrabajadorImportado[] {

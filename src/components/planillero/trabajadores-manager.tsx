@@ -14,6 +14,7 @@ import { Separator } from '@/components/ui/separator';
 import { ArrowLeft, Plus, Pencil, Trash2, User } from 'lucide-react';
 import { toast } from 'sonner';
 import { REGIMENES_INFO } from '@/lib/payroll-engine';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface Trabajador {
   id: string;
@@ -59,15 +60,13 @@ export function TrabajadoresManager({ empresaId, onBack }: { empresaId: string; 
 
   async function load() {
     setLoading(true);
-    const res = await fetch(`/api/trabajadores?empresaId=${empresaId}`);
-    const data = await res.json();
+    const data = await apiFetchArray(`/api/trabajadores?empresaId=${empresaId}`);
     setTrabajadores(data);
     setLoading(false);
   }
   async function loadEmpresa() {
     const res = await fetch(`/api/empresas/${empresaId}`);
-    const data = await res.json();
-    setEmpresa(data);
+    setEmpresa(res.ok ? await res.json() : null);
   }
 
   function openNew() {

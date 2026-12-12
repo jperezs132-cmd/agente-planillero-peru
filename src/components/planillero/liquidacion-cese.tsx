@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FileText, Printer, User, Calendar, Calculator, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface TrabajadorInfo {
   id: string;
@@ -41,12 +42,12 @@ export function LiquidacionCese() {
 
   // Cargar trabajadores
   useMemo(() => {
-    fetch('/api/trabajadores')
-      .then(r => r.json())
+    apiFetchArray('/api/trabajadores')
       .then(data => {
         setTrabajadores(data);
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
 
   const trabajador = trabajadores.find(t => t.id === trabSeleccionado);

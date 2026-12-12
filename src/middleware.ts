@@ -22,9 +22,12 @@ export function middleware(request: NextRequest) {
   }
 
   // Verificar cookie de sesión de NextAuth
-  const sessionToken =
-    request.cookies.get('next-auth.session-token')?.value ||
-    request.cookies.get('__Secure-next-auth.session-token')?.value
+  // NextAuth puede fragmentar el JWT en cookies ".0", ".1"... si es grande
+  const sessionToken = request.cookies.getAll().some(
+    (c) =>
+      c.name.startsWith('next-auth.session-token') ||
+      c.name.startsWith('__Secure-next-auth.session-token')
+  )
 
   if (!sessionToken) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })

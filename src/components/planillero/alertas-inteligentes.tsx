@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { AlertTriangle, Bell, Calendar, ShieldAlert, FileWarning, UserCheck, Clock, TrendingUp, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface Alerta {
   id: string;
@@ -29,8 +30,7 @@ export function AlertasInteligentes() {
 
       // 1. Cargar eventos del calendario próximos
       try {
-        const resCal = await fetch('/api/calendario');
-        const eventos = await resCal.json();
+        const eventos = await apiFetchArray('/api/calendario');
         const hoy = new Date();
         const en7dias = new Date();
         en7dias.setDate(en7dias.getDate() + 7);
@@ -53,8 +53,7 @@ export function AlertasInteligentes() {
 
       // 2. Cargar trabajadores y verificar anomalías
       try {
-        const resTrab = await fetch('/api/trabajadores');
-        const trabajadores = await resTrab.json();
+        const trabajadores = await apiFetchArray('/api/trabajadores');
 
         for (const t of trabajadores) {
           // Sin AFP seleccionada pero régimen es AFP

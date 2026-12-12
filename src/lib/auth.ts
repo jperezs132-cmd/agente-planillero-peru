@@ -50,6 +50,7 @@ export const authOptions: NextAuthOptions = {
     },
     async session({ session, token }) {
       if (session.user) {
+        ;(session.user as any).id = token.sub
         ;(session.user as any).role = token.role
         ;(session.user as any).organizationId = token.organizationId
       }
@@ -66,8 +67,18 @@ export const authOptions: NextAuthOptions = {
 export async function getOrgId(): Promise<string | null> {
   try {
     const session = await getServerSession(authOptions)
-    const orgId = (session?.user as any)?.organizationId
-    return orgId || null
+    if (!session?.user) return null
+    const orgId = (session.user as any).organizationId
+    if (orgId) return orgId
+    // Fallback: JWT antiguo o sin organizationId -> consultar la BD
+    const userId = (session.user as any).id as string | undefined
+    const email = session.user.email?.toLowerCase()
+    const user = userId
+      ? await db.user.findUnique({ where: { id: userId }, select: { organizationId: true } })
+      : email
+        ? await db.user.findUnique({ where: { email }, select: { organizationId: true } })
+        : null
+    return user?.organizationId || null
   } catch (e) {
     console.error('[getOrgId] Error:', e)
     return null
