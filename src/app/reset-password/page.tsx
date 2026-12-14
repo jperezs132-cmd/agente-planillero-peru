@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Calculator, Loader2, CheckCircle2, AlertCircle } from 'lucide-react'
 import Link from 'next/link'
+import { validarPassword } from '@/lib/password-policy'
 
 function ResetPasswordForm() {
   const searchParams = useSearchParams()
@@ -35,8 +36,9 @@ function ResetPasswordForm() {
       setError('Las contraseñas no coinciden')
       return
     }
-    if (password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres')
+    const errPass = validarPassword(password)
+    if (errPass) {
+      setError(errPass)
       return
     }
 
@@ -107,8 +109,8 @@ function ResetPasswordForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 autoFocus
-                minLength={6}
-                placeholder="Mínimo 6 caracteres"
+                minLength={10}
+                placeholder="Mínimo 10 caracteres, con letras y números"
               />
             </div>
             <div className="space-y-2">

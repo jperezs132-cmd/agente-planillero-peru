@@ -5,28 +5,9 @@
 
 import { TODOS_FERIADOS, esDomingo, obtenerFeriado } from './feriados-pe';
 
-export const TASAS_2026 = {
-  ONP: 0.13,
-  AFP_APORTACION: 0.10,
-  AFP_PRIMA: 0.0137, // Ley 32123
-  AFP_COMISION: {
-    Integra: 0.0155,
-    Habitat: 0.0147,
-    Prima: 0.0160,
-    Profuturo: 0.0169,
-  },
-  ESSALUD_GENERAL: 0.09,
-  ESSALUD_AGRARIO: 0.04,
-  SENATI: 0.0075,
-  ASIGNACION_FAMILIAR_DIARIA: 4.10, // 10% RMV / 30 (S/ 123 / 30)
-  ASIGNACION_FAMILIAR_MENSUAL: 123.00,
-  RMV: 1230.00,
-  RMV_DIARIA: 41.00,
-  UIT: 5500.00,
-  HORAS_SEMANALES: 48,
-  HORAS_DIARIAS: 8,
-  DIAS_MES: 30,
-} as const;
+// Tasas: fuente única en ./tasas
+import { TASAS_2026 } from './tasas';
+export { TASAS_2026 };
 
 export type Regimen = 'general728' | 'agrario' | 'construccion' | 'cas' | 'microempresa' | 'jornal';
 export type SistemaPension = 'onp' | 'afp' | 'ninguno';

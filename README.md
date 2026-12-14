@@ -39,7 +39,7 @@ Sistema integral de gestión de planillas de remuneraciones para Perú, con sopo
 | **General (DL 728)** | D.S. 05-95-TR | CTS, gratificaciones, utilidades 10%, vacaciones 30 días |
 | **MYPE Microempresa** | Ley 28015 | Sin CTS, sin gratif, vacaciones 15 días |
 | **Construcción Civil** | D.S. 011-2019-TR | BUC 32%/30%, CONAFOVICER 2%, utilidades 20% |
-| **Régimen Agrario** | Ley 31110 | BETA 30% RMV, EsSalud 4%, CTS 9.72%, gratif 16.66% |
+| **Régimen Agrario** | Ley 31110 | BETA 30% RMV, EsSalud 6%, CTS 9.72%, gratif 16.66% |
 | **Régimen Minero** | D.S. 030-89-TR | IMM (RMV+25%), bonos subsuelo/noche 35%, aporte minero 0.5% |
 | **Jornal Diario** | Normas generales | Pago por día, descanso semanal 1/6 |
 
@@ -47,13 +47,13 @@ Sistema integral de gestión de planillas de remuneraciones para Perú, con sopo
 
 | Concepto | Valor | Base Legal |
 |---|---|---|
-| RMV | S/ 1,230 | D.S. 2559163-1 (oct 2026) |
+| RMV | S/ 1,230 | D.S. 015-2026-TR (vigente 01/10/2026; 2.º tramo a S/ 1,300 en 1S-2027) |
 | UIT | S/ 5,500 | D.S. 301-2025-EF |
 | ONP | 13% | D.L. 19990 |
 | AFP Aporte | 10% | Ley 25897 |
 | AFP Prima | 1.37% | Ley 32123 (reducida) |
 | EsSalud General | 9% | Ley 27056 |
-| EsSalud Agrario | 4% | Ley 31047 art. 9 |
+| EsSalud Agrario | 6% | Ley 31969 (ene 2024 – dic 2028) |
 | Asignación Familiar | S/ 123 | 10% RMV |
 | Rem. Máx. Asegurable | S/ 12,732.70 | SBS nov 2026 |
 
@@ -61,7 +61,7 @@ Sistema integral de gestión de planillas de remuneraciones para Perú, con sopo
 
 - **Framework**: Next.js 16 (App Router, Turbopack)
 - **Lenguaje**: TypeScript 5
-- **Base de datos**: Prisma ORM + SQLite
+- **Base de datos**: Prisma ORM + PostgreSQL (Supabase)
 - **UI**: Tailwind CSS 4 + shadcn/ui + Lucide Icons
 - **Gráficos**: Recharts
 - **Estado**: React Hooks + TanStack Query
@@ -205,3 +205,15 @@ Las contribuciones son bienvenidas. Por favor:
 3. Commit tus cambios (`git commit -m 'Add nueva funcionalidad'`)
 4. Push a la rama (`git push origin feature/nueva-funcionalidad`)
 5. Abre un Pull Request
+
+
+## Desarrollo y calidad
+
+```bash
+npm run test        # pruebas del motor de cálculo (vitest)
+npm run typecheck   # verificación de tipos
+```
+
+- Las tasas legales viven en un solo archivo: `src/lib/tasas.ts` (con fuente y vigencia).
+- Hallazgos pendientes de la auditoría: ver `docs/AUDITORIA.md`.
+- Nunca subas `.env` ni credenciales. Configura las variables en Vercel (ver `.env.example`).

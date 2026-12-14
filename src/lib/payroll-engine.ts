@@ -3,27 +3,9 @@
 // Tasas vigentes 2026 (UIT 5,500 - D.S. 301-2025-EF, RMV 1,230 desde 1 oct 2026)
 // AFP prima 1.37% (reducida por Ley 32123), comisiones SBS nov 2026
 
-export const TASAS_2026 = {
-  ONP: 0.13,
-  AFP_APORTACION: 0.10,
-  AFP_PRIMA: 0.0137, // Reducida por Ley 32123 (antes 1.77%)
-  AFP_COMISION: {
-    Integra: 0.0155,
-    Habitat: 0.0147,
-    Prima: 0.0160,
-    Profuturo: 0.0169, // Actualizada nov 2026 (antes 1.60%)
-  },
-  ESSALUD_GENERAL: 0.09,
-  ESSALUD_AGRARIO: 0.04,
-  ESSALUD_VIDA: 0.015,
-  SENATI: 0.0075,
-  ASIGNACION_FAMILIAR_MENSUAL: 123.00, // 10% de RMV vigente (S/ 1,230)
-  RMV: 1230.00, // Vigente desde 1 oct 2026
-  UIT: 5500.00, // D.S. 301-2025-EF
-  REM_MAX_ASEGURABLE: 12732.70, // SBS nov 2026
-  GRATIFICACION: 0.16666666666666666, // 1/6 de remuneración
-  CTS_FACTOR: 0.16666666666666666 + 0.08333333333333333, // un sueldo + 1/6
-} as const;
+// Tasas: fuente única en ./tasas
+import { TASAS_2026 } from './tasas';
+export { TASAS_2026 };
 
 // Alias para compatibilidad con código existente
 export const TASAS_2025 = TASAS_2026;

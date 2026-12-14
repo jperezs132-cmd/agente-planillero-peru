@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
 import { Resend } from 'resend'
 import crypto from 'crypto'
+import { limitar, ipDe } from '@/lib/rate-limit'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 
@@ -16,6 +17,10 @@ function hashPassword(plain: string): string {
 // POST /api/auth/forgot-password — solicita reset, envía email con link
 export async function POST(req: NextRequest) {
   try {
+    const rl = limitar(`forgot:${ipDe(req.headers)}`, 5, 60 * 60 * 1000)
+    if (!rl.permitido) {
+      return NextResponse.json({ message: 'Demasiados intentos. Inténtalo más tarde.' }, { status: 429 })
+    }
     const { email } = await req.json()
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ message: 'Email inválido' }, { status: 400 })

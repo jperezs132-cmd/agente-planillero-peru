@@ -3,6 +3,7 @@ import { getServerSession } from 'next-auth'  // static import (no dynamic)
 import CredentialsProvider from 'next-auth/providers/credentials'
 import bcrypt from 'bcryptjs'
 import { db } from './db'
+import { limitar, ipDe } from '@/lib/rate-limit'
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -12,8 +13,12 @@ export const authOptions: NextAuthOptions = {
         email: { label: 'Email', type: 'email', placeholder: 'tu@empresa.pe' },
         password: { label: 'Contraseña', type: 'password' },
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (!credentials?.email || !credentials?.password) return null
+
+        // Freno a fuerza bruta: 8 intentos por correo+IP cada 15 minutos
+        const rl = limitar(`login:${credentials.email.toLowerCase()}:${ipDe(req?.headers as any)}`, 8, 15 * 60 * 1000)
+        if (!rl.permitido) return null
 
         const user = await db.user.findUnique({
           where: { email: credentials.email.toLowerCase() },

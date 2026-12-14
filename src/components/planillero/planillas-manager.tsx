@@ -20,7 +20,7 @@ interface Planilla {
   periodo: string;
   regimen: string;
   estado: string;
-  empresa: { razonSocial: string; ruc: string };
+  empresa: { razonSocial: string; ruc: string; representante?: string | null };
   detalles: Array<{
     id: string;
     diasLaborados: number;

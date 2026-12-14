@@ -98,7 +98,7 @@ export function CalculadoraPlanilla() {
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <div className="space-y-2">
               <Label>Régimen Laboral</Label>
-              <Select value={regimen} onValueChange={(v) => setValue('regimen', v)}>
+              <Select value={regimen} onValueChange={(v) => setValue('regimen', v as Regimen)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {Object.entries(REGIMENES_INFO).map(([k, v]) => (
