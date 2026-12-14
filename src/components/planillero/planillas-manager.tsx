@@ -234,7 +234,7 @@ export function PlanillasManager() {
         <div class="firmas">
           <div class="firma-box">
             <div style="height:40px;display:flex;align-items:center;justify-content:center;border:2px solid #4a90d9;border-radius:50%;width:110px;margin:0 auto;font-size:8px;color:#4a90d9;text-align:center;line-height:1.3">${planilla.empresa.razonSocial}<br>RUC ${planilla.empresa.ruc}</div>
-            <div class="firma-line"><div style="font-weight:bold;font-size:10px">${planilla.empresa.representante || 'REPRESENTANTE LEGAL'}</div><div style="font-size:9px;color:#666">Gerente General<br>${planilla.empresa.razonSocial}</div></div>
+            <div class="firma-line"><div style="font-weight:bold;font-size:10px">${(planilla.empresa as any).representante || 'REPRESENTANTE LEGAL'}</div><div style="font-size:9px;color:#666">Gerente General<br>${planilla.empresa.razonSocial}</div></div>
           </div>
           <div class="huella">[ Huella ]</div>
           <div class="firma-box">

@@ -59,15 +59,26 @@ export function TrabajadoresManager({ empresaId, onBack }: { empresaId: string; 
 
   async function load() {
     setLoading(true);
-    const res = await fetch(`/api/trabajadores?empresaId=${empresaId}`);
-    const data = await res.json();
-    setTrabajadores(data);
-    setLoading(false);
+    try {
+      const res = await fetch(`/api/trabajadores?empresaId=${empresaId}`);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setTrabajadores(Array.isArray(data) ? data : []);
+    } catch {
+      setTrabajadores([]);
+    } finally {
+      setLoading(false);
+    }
   }
   async function loadEmpresa() {
-    const res = await fetch(`/api/empresas/${empresaId}`);
-    const data = await res.json();
-    setEmpresa(data);
+    try {
+      const res = await fetch(`/api/empresas/${empresaId}`);
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setEmpresa(data);
+    } catch {
+      // empresa no encontrada
+    }
   }
 
   function openNew() {

@@ -119,10 +119,16 @@ export function EmpresasManager({ onSelectEmpresa }: { onSelectEmpresa: (id: str
 
   async function load() {
     setLoading(true);
-    const res = await fetch('/api/empresas');
-    const data = await res.json();
-    setEmpresas(data);
-    setLoading(false);
+    try {
+      const res = await fetch('/api/empresas');
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setEmpresas(Array.isArray(data) ? data : []);
+    } catch {
+      setEmpresas([]);
+    } finally {
+      setLoading(false);
+    }
   }
 
   function openNew() {

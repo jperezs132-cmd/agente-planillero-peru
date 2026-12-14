@@ -441,7 +441,7 @@ export function LiquidacionCese() {
         </div>
 
         <div class="lugar-fecha">
-          ${t.empresa.direccion ? t.empresa.direccion.split(',').pop()?.trim() || 'Lima' : 'Lima'},
+          ${(t.empresa as any).direccion ? (t.empresa as any).direccion.split(',').pop()?.trim() || 'Lima' : 'Lima'},
           ${fc.toLocaleDateString('es-PE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         </div>
 
@@ -449,7 +449,7 @@ export function LiquidacionCese() {
         <div class="firmas">
           <div class="firma-box">
             <div class="firma-line">FIRMA DEL EMPLEADOR</div>
-            <div style="font-size:9px;color:#666;margin-top:3px">${t.empresa.representante || ''}<br>${t.empresa.razonSocial}<br>RUC: ${t.empresa.ruc}</div>
+            <div style="font-size:9px;color:#666;margin-top:3px">${(t.empresa as any).representante || ''}<br>${t.empresa.razonSocial}<br>RUC: ${t.empresa.ruc}</div>
           </div>
           <div class="firma-box">
             <div class="firma-line">${nombreTrab}</div>
@@ -662,7 +662,7 @@ export function LiquidacionCese() {
                   {/* Descuentos - AFP/ONP solo sobre remuneración de días */}
                   <TableRow>
                     <TableCell className="text-xs text-muted-foreground" colSpan={2}>
-                      (-) {trabajador.regimenPension === 'afp' ? `AFP 10% (solo sobre días trabajados)` : trabajador.regimenPension === 'onp' ? `ONP 13% (solo sobre días trabajados)` : 'Sin descuento pensionario'}
+                      (-) {trabajador?.regimenPension === 'afp' ? `AFP 10% (solo sobre días trabajados)` : trabajador?.regimenPension === 'onp' ? `ONP 13% (solo sobre días trabajados)` : 'Sin descuento pensionario'}
                       <div className="text-[9px]">Los beneficios sociales (CTS, gratif, vac.) NO están afectos a AFP/ONP</div>
                     </TableCell>
                     <TableCell className="text-xs text-right font-mono">S/ {(calculo.descuentoAFP + calculo.descuentoONP).toFixed(2)}</TableCell>
