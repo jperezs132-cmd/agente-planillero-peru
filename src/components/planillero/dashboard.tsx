@@ -54,6 +54,7 @@ export function Dashboard() {
     construccion: 'Constr. Civil',
     cas: 'CAS',
     microempresa: 'Microempresa',
+    pequenaEmpresa: 'Pequeña Emp.',
     jornal: 'Jornal',
   };
 

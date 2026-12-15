@@ -12,6 +12,25 @@ una decisión (idealmente de un contador o laboralista) antes de cambiar el cál
 - Contraseña mínima de 10 caracteres con letras y números; límite de intentos en login,
   registro y recuperación (en memoria: para un límite global usar Redis/Upstash).
 
+## Hecho: reglas por régimen (según normas vigentes a dic 2026)
+- **Agrario (Ley 31110):** BETA 30% de la RMV (no remunerativa, fuera de AFP/ONP/EsSalud); CTS 9.72% y gratificación 16.66% de la RB; remuneración diaria; EsSalud 6% sobre lo remunerativo. Etiquetas legales corregidas (Ley 31110 / Ley 31969).
+- **Pequeña empresa (nuevo régimen `pequenaEmpresa`):** media gratificación (+9%), CTS al 50%, 15 días de vacaciones.
+- **Microempresa:** 15 días de vacaciones (antes figuraba "sin vacaciones", incorrecto).
+- **CAS (Ley 32563, D.S. 142-2026-EF):** gratificaciones y CTS progresivas 10% (2026) → 100% (2030), mínimo S/ 300 en 2026; no remunerativas.
+- **General:** la gratificación suma la bonificación extraordinaria del 9% (antes sumaba 1/6, sobrestimaba); la base de gratificación/CTS incluye la asignación familiar solo si el trabajador la percibe (antes siempre).
+- **Pisos salariales:** aviso si el sueldo es menor a la RMV (RMV+25% en minería).
+- Constantes de construcción civil 2026 (jornales y fondo de capacitación) en `tasas.ts` (aún no usadas por el motor).
+
+## PENDIENTE — reglas por régimen (verificar con laboralista)
+- Microempresa: el seguro es SIS (≈ S/ 15 mensuales a cargo del empleador), no EsSalud 9% como calcula el motor.
+- Pequeña empresa y asignación familiar: hoy se excluye igual que microempresa; confirmar.
+- Utilidades de micro y pequeña empresa: se dejaron en 0%; confirmar.
+- Condición REMYPE: no se valida inscripción ni la fecha de ingreso (quienes ingresaron antes de la inscripción siguen en el régimen general).
+- Agrario: bono por cierre de faena (15 días) sin base legal verificada; opción de pagar gratificación/CTS en fechas legales vs prorrateo.
+- Construcción civil: el motor no usa aún los jornales por categoría ni el 0.45% del fondo de capacitación.
+- Trabajadores del hogar (Ley 31047) y minería como régimen propio: no existen en el sistema.
+- El motor v2 y `cuadro-calculos` no conocen `pequenaEmpresa` ni las reglas nuevas.
+
 ## PENDIENTE — cálculo (alto impacto)
 1. **Tres lugares calculan planilla** (`payroll-engine.ts`, `payroll-engine-v2.ts` y `planilla-multi-regimen.tsx`). Unificar en un motor.
 2. **Quinta categoría (v1)**: proyecta `ingreso del mes × 12`; no incluye las 2 gratificaciones y usa un umbral fijo de S/ 3,208. Probablemente retiene de menos para sueldos de ≈ S/ 2,750–3,208 y para altos ingresos.

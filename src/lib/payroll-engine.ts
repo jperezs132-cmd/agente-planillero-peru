@@ -4,13 +4,14 @@
 // AFP prima 1.37% (reducida por Ley 32123), comisiones SBS nov 2026
 
 // Tasas: fuente única en ./tasas
-import { TASAS_2026 } from './tasas';
+import { TASAS_2026, ANIO_VIGENCIA, AGRARIO, CAS, MYPE, BONIFICACION_EXTRAORDINARIA } from './tasas';
+import { betaAgraria, porcentajeCas, validarPisoSalarial } from './reglas-regimen';
 export { TASAS_2026 };
 
 // Alias para compatibilidad con código existente
 export const TASAS_2025 = TASAS_2026;
 
-export type Regimen = 'general728' | 'agrario' | 'construccion' | 'cas' | 'microempresa' | 'jornal';
+export type Regimen = 'general728' | 'agrario' | 'construccion' | 'cas' | 'microempresa' | 'pequenaEmpresa' | 'jornal';
 export type SistemaPension = 'onp' | 'afp' | 'ninguno';
 
 export interface InputCalculo {
@@ -36,6 +37,7 @@ export interface ResultadoCalculo {
   asignacionFamiliar: number;
   horasExtrasMonto: number;
   bonificaciones: number;
+  betaAgraria: number;
   totalIngresos: number;
   onp: number;
   afpAporte: number;
@@ -131,6 +133,8 @@ export function calcularPlanilla(input: InputCalculo): ResultadoCalculo {
   const remuneracionDiaria = remuneracionMensual / 30;
   const remuneracionBasica = Math.round(remuneracionDiaria * diasLaborados * 100) / 100;
   detalles.push(`Remuneración básica: S/ ${remuneracionMensual.toFixed(2)} ÷ 30 días × ${diasLaborados} días = S/ ${remuneracionBasica.toFixed(2)}`);
+  const piso = validarPisoSalarial(regimen, remuneracionMensual);
+  if (!piso.ok) detalles.push(`⚠ ${piso.mensaje}`);
 
   // 2. Asignación familiar (sólo si régimen la reconoce y tiene hijos)
   // Microempresa: no aplica. CAS: no aplica. Agrario/728/Construcción/Jornal: aplica.
@@ -167,14 +171,21 @@ export function calcularPlanilla(input: InputCalculo): ResultadoCalculo {
     detalles.push(`Bonificación Unificada de Construcción (BUC): S/ ${bonificacionUnificada.toFixed(2)}`);
   }
   if (regimen === 'agrario' && bonoCierreFaena) {
-    // 15 días de remuneración al cierre de faena (Ley 31047)
+    // 15 días de remuneración al cierre de faena (NORMA POR VERIFICAR: la Ley 31047 no es la ley agraria)
     const bono = remuneracionDiaria * 15;
     bonificaciones += bono;
-    detalles.push(`Bono por cierre de faena (Ley 31047): 15 días × S/ ${remuneracionDiaria.toFixed(2)} = S/ ${bono.toFixed(2)}`);
+    detalles.push(`Bono por cierre de faena (norma por verificar): 15 días × S/ ${remuneracionDiaria.toFixed(2)} = S/ ${bono.toFixed(2)}`);
+  }
+
+  // BETA agraria: 30% de la RMV, NO remunerativa (no entra a AFP/ONP ni EsSalud)
+  let beta = 0;
+  if (regimen === 'agrario') {
+    beta = betaAgraria(diasLaborados);
+    detalles.push(`BETA (30% RMV, no remunerativa): S/ ${beta.toFixed(2)}`);
   }
 
   // 5. Total ingresos
-  const totalIngresos = Math.round((remuneracionBasica + asignacionFamiliar + horasExtrasMonto + bonificaciones) * 100) / 100;
+  const totalIngresos = Math.round((remuneracionBasica + asignacionFamiliar + horasExtrasMonto + bonificaciones + beta) * 100) / 100;
   detalles.push(`TOTAL INGRESOS: S/ ${totalIngresos.toFixed(2)}`);
 
   // 6. Descuentos al trabajador
@@ -223,8 +234,8 @@ export function calcularPlanilla(input: InputCalculo): ResultadoCalculo {
   let senati = 0;
 
   const tasaEssalud = regimen === 'agrario' ? TASAS_2025.ESSALUD_AGRARIO : TASAS_2025.ESSALUD_GENERAL;
-  essalud = Math.round(totalIngresos * tasaEssalud * 100) / 100;
-  detalles.push(`Essalud (${(tasaEssalud * 100).toFixed(0)}%): S/ ${totalIngresos.toFixed(2)} × ${(tasaEssalud * 100).toFixed(0)}% = S/ ${essalud.toFixed(2)}${regimen === 'agrario' ? ' (tasa reducida Ley 31047)' : ''}`);
+  essalud = Math.round(baseImponible * tasaEssalud * 100) / 100;
+  detalles.push(`Essalud (${(tasaEssalud * 100).toFixed(0)}%): Base remunerativa S/ ${baseImponible.toFixed(2)} × ${(tasaEssalud * 100).toFixed(0)}% = S/ ${essalud.toFixed(2)}${regimen === 'agrario' ? ' (Ley 31969: 6% hasta dic 2028)' : ''}`);
 
   // Essalud Vida aplica a empresas con >100 trabajadores; lo mostramos como opcional
   // Para simplificar, lo dejamos en 0 por defecto
@@ -248,6 +259,7 @@ export function calcularPlanilla(input: InputCalculo): ResultadoCalculo {
     asignacionFamiliar,
     horasExtrasMonto: Math.round(horasExtrasMonto * 100) / 100,
     bonificaciones,
+    betaAgraria: beta,
     totalIngresos,
     onp,
     afpAporte,
@@ -270,7 +282,7 @@ export function calcularPlanilla(input: InputCalculo): ResultadoCalculo {
 // Beneficios sociales
 export interface BeneficiosResult {
   cts: number;
-  gratificaciones: { monto: number; meses: string } | null;
+  gratificaciones: { monto: number; meses: string; bonificacionExtraordinaria?: number } | null;
   vacaciones: number;
   utilidades: number;
   liquidacion: number;
@@ -281,73 +293,95 @@ export function calcularBeneficiosSociales(
   regimen: Regimen,
   remuneracionMensual: number,
   mesesTrabajados: number, // meses completos trabajados en el semestre (CTS) o año (gratificación)
-  diasVacaciones: number = 30,
+  diasVacacionesParam?: number, // por defecto según régimen: 30 (15 en micro y pequeña empresa)
   diasCese = 0, // días desde último devengamiento
-  utilidadesAnuales = 0
+  utilidadesAnuales = 0,
+  anio: number = ANIO_VIGENCIA, // año fiscal (la escala CAS depende del año)
+  tieneAsignacionFamiliar = false
 ): BeneficiosResult {
   const detalles: string[] = [];
+  const r2 = (n: number) => Math.round(n * 100) / 100;
   const remuneracionDiaria = remuneracionMensual / 30;
-  const asignacionFamiliarMensual = TASAS_2025.ASIGNACION_FAMILIAR_MENSUAL;
-  const baseCTS = remuneracionMensual + asignacionFamiliarMensual;
-  const baseCTSdiaria = baseCTS / 30;
+  const regimenesConAsignacion: Regimen[] = ['general728', 'agrario', 'construccion', 'jornal'];
+  const asignacionFamiliarMensual =
+    tieneAsignacionFamiliar && regimenesConAsignacion.includes(regimen) ? TASAS_2025.ASIGNACION_FAMILIAR_MENSUAL : 0;
+  // Base computable: remuneración + asignación familiar (solo si el trabajador la percibe)
+  const baseComputable = remuneracionMensual + asignacionFamiliarMensual;
+  const esMype = regimen === 'microempresa' || regimen === 'pequenaEmpresa';
+  const diasVacaciones = diasVacacionesParam ?? (esMype ? MYPE.VACACIONES_DIAS : 30);
 
   let cts = 0;
-  let gratificaciones: { monto: number; meses: string } | null = null;
+  let gratificaciones: { monto: number; meses: string; bonificacionExtraordinaria?: number } | null = null;
   let vacaciones = 0;
   let utilidades = 0;
   let liquidacion = 0;
 
-  // CTS: 1 sueldo + 1/6 (gratificación) por año = 1/12 por mes
-  // Regímenes con CTS: general728, agrario (parcial), construccion, jornal
-  const regimenesConCTS: Regimen[] = ['general728', 'agrario', 'construccion', 'jornal'];
-  if (regimenesConCTS.includes(regimen)) {
-    // 1/12 de (remuneración + asignación + 1/6 gratificación) por mes
-    const gratificacionAportable = remuneracionMensual / 6; // 1/6 de remuneración como aporte CTS
-    const baseAportable = remuneracionMensual + asignacionFamiliarMensual + gratificacionAportable;
-    cts = Math.round((baseAportable / 12) * mesesTrabajados * 100) / 100;
-    detalles.push(`CTS: Base aportable S/ ${baseAportable.toFixed(2)} ÷ 12 meses × ${mesesTrabajados} meses = S/ ${cts.toFixed(2)}`);
-    if (regimen === 'agrario') {
-      detalles.push('Nota: Trabajadores agrarios con contrato anterior a 2022 mantienen CTS; nuevos contratos tienen bonificación por cierre de faena en lugar de CTS.');
-    }
+  // ---------------- CTS ----------------
+  if (regimen === 'general728' || regimen === 'construccion' || regimen === 'jornal' || regimen === 'pequenaEmpresa') {
+    // CTS = (remuneración computable + 1/6 de la gratificación) / 12 por mes
+    const baseAportable = baseComputable + baseComputable / 6;
+    const factor = regimen === 'pequenaEmpresa' ? MYPE.CTS_FACTOR : 1;
+    cts = r2((baseAportable / 12) * mesesTrabajados * factor);
+    detalles.push(`CTS${factor < 1 ? ' (pequeña empresa: 50%)' : ''}: Base S/ ${baseAportable.toFixed(2)} ÷ 12 × ${mesesTrabajados} meses${factor < 1 ? ' × 50%' : ''} = S/ ${cts.toFixed(2)}`);
+  } else if (regimen === 'agrario') {
+    // Ley 31110: 9.72% de la remuneración básica (si no se prorratea en la remuneración diaria)
+    cts = r2(remuneracionMensual * AGRARIO.CTS * mesesTrabajados);
+    detalles.push(`CTS agraria (9.72% de la RB): S/ ${remuneracionMensual.toFixed(2)} × 9.72% × ${mesesTrabajados} meses = S/ ${cts.toFixed(2)}`);
+  } else if (regimen === 'cas') {
+    // Ley 32563 / D.S. 142-2026-EF: base progresiva por año de servicios; se paga solo al cese
+    const pct = porcentajeCas(anio);
+    cts = r2(remuneracionMensual * pct * (mesesTrabajados / 12));
+    detalles.push(`CTS CAS ${anio} (${(pct * 100).toFixed(0)}% de la remuneración por año de servicios, se paga al cese): S/ ${cts.toFixed(2)}`);
   } else {
-    detalles.push(`CTS: No aplica para régimen ${regimen} (${regimen === 'cas' ? 'CAS no tiene CTS según DL 1057' : regimen === 'microempresa' ? 'Microempresa no tiene CTS según Ley 28015' : ''})`);
+    detalles.push('CTS: No aplica para microempresa');
   }
 
-  // Gratificaciones: julio y diciembre
-  // Regímenes con gratificación: general728, agrario, construccion, jornal
-  const regimenesConGratificacion: Regimen[] = ['general728', 'agrario', 'construccion', 'jornal'];
-  if (regimenesConGratificacion.includes(regimen)) {
-    // 1 sueldo + 1/6 (bono extraordinario) si laboró los 6 meses
-    const gratificacionCompleta = remuneracionMensual + (remuneracionMensual / 6);
-    const gratificacion = Math.round((gratificacionCompleta * mesesTrabajados / 6) * 100) / 100;
-    gratificaciones = { monto: gratificacion, meses: mesesTrabajados >= 6 ? '6 (completa)' : `${mesesTrabajados} (prorrateada)` };
-    detalles.push(`Gratificación (${mesesTrabajados >= 6 ? 'completa' : 'prorrateada'}): S/ ${gratificacionCompleta.toFixed(2)} × ${mesesTrabajados}/6 = S/ ${gratificacion.toFixed(2)}`);
+  // ---------------- Gratificaciones (julio y diciembre) ----------------
+  if (regimen === 'general728' || regimen === 'construccion' || regimen === 'jornal' || regimen === 'pequenaEmpresa') {
+    const factor = regimen === 'pequenaEmpresa' ? MYPE.GRATIFICACION_FACTOR : 1;
+    const grat = r2(baseComputable * factor * (mesesTrabajados / 6));
+    // Bonificación extraordinaria = aporte a EsSalud (9%) calculado sobre la gratificación
+    const bonif = r2(grat * BONIFICACION_EXTRAORDINARIA);
+    gratificaciones = {
+      monto: r2(grat + bonif),
+      meses: mesesTrabajados >= 6 ? '6 (completa)' : `${mesesTrabajados} (prorrateada)`,
+      bonificacionExtraordinaria: bonif,
+    };
+    detalles.push(`Gratificación${factor < 1 ? ' (pequeña empresa: media remuneración)' : ''}: S/ ${grat.toFixed(2)} + bonificación extraordinaria 9% S/ ${bonif.toFixed(2)} = S/ ${gratificaciones.monto.toFixed(2)}`);
+  } else if (regimen === 'agrario') {
+    const grat = r2(remuneracionMensual * AGRARIO.GRATIFICACION * mesesTrabajados);
+    gratificaciones = { monto: grat, meses: mesesTrabajados >= 6 ? '6 (completa)' : `${mesesTrabajados} (prorrateada)` };
+    detalles.push(`Gratificación agraria (16.66% de la RB): S/ ${remuneracionMensual.toFixed(2)} × 16.66% × ${mesesTrabajados} meses = S/ ${grat.toFixed(2)}`);
+  } else if (regimen === 'cas') {
+    // Ley 32563 / D.S. 142-2026-EF. No remunerativa. En 2026 el mínimo es S/ 300.
+    const pct = porcentajeCas(anio);
+    let base = remuneracionMensual * pct;
+    if (anio === 2026) base = Math.max(base, CAS.GRATIFICACION_MINIMO_2026);
+    const grat = r2(base * (mesesTrabajados / 6));
+    gratificaciones = { monto: grat, meses: mesesTrabajados >= 6 ? '6 (completa)' : `${mesesTrabajados} (proporcional)` };
+    detalles.push(`Gratificación CAS ${anio} (${(pct * 100).toFixed(0)}% de la remuneración${anio === 2026 ? ', mínimo S/ 300' : ''}): S/ ${grat.toFixed(2)}`);
   } else {
-    detalles.push(`Gratificaciones: No aplica para régimen ${regimen}`);
+    detalles.push('Gratificaciones: No aplica para microempresa');
   }
 
-  // Vacaciones: 30 días por año, 2.5 días por mes
-  const regimenesConVacaciones: Regimen[] = ['general728', 'agrario', 'construccion', 'jornal', 'cas'];
-  if (regimenesConVacaciones.includes(regimen)) {
-    vacaciones = Math.round(remuneracionDiaria * diasVacaciones * 100) / 100;
-    detalles.push(`Vacaciones: ${diasVacaciones} días × S/ ${remuneracionDiaria.toFixed(2)} = S/ ${vacaciones.toFixed(2)}`);
-  } else {
-    detalles.push(`Vacaciones: Microempresa no tiene vacaciones pagadas según Ley 28015`);
-  }
+  // ---------------- Vacaciones ----------------
+  vacaciones = r2(remuneracionDiaria * diasVacaciones);
+  detalles.push(`Vacaciones: ${diasVacaciones} días × S/ ${remuneracionDiaria.toFixed(2)} = S/ ${vacaciones.toFixed(2)}`);
 
-  // Utilidades: general728 10%, agrario 5%, construccion 20%, microempresa y CAS no
+  // Utilidades (valores por verificar para micro/pequeña empresa)
   const tasasUtilidades: Record<Regimen, number> = {
     general728: 0.10,
-    agrario: 0.05,
+    agrario: 0.075, // Ley 31110: 7.5% en 2024-2026, 10% desde 2027
     construccion: 0.20,
     cas: 0,
     microempresa: 0,
+    pequenaEmpresa: 0,
     jornal: 0.10,
   };
   const tasaUtil = tasasUtilidades[regimen];
   if (tasaUtil > 0 && utilidadesAnuales > 0) {
-    utilidades = Math.round(utilidadesAnuales * tasaUtil * 100) / 100;
-    detalles.push(`Utilidades (${(tasaUtil * 100).toFixed(0)}% Renta Anual): S/ ${utilidadesAnuales.toFixed(2)} × ${(tasaUtil * 100).toFixed(0)}% = S/ ${utilidades.toFixed(2)}`);
+    utilidades = r2(utilidadesAnuales * tasaUtil);
+    detalles.push(`Utilidades (${(tasaUtil * 100).toFixed(1)}% Renta Anual): S/ ${utilidadesAnuales.toFixed(2)} × ${(tasaUtil * 100).toFixed(1)}% = S/ ${utilidades.toFixed(2)}`);
   } else {
     detalles.push(`Utilidades: No aplica para régimen ${regimen}`);
   }
@@ -380,9 +414,9 @@ export const REGIMENES_INFO: Record<Regimen, { label: string; descripcion: strin
     baseLegal: 'Decreto Legislativo 728, Ley de Productividad y Competitividad Laboral',
   },
   agrario: {
-    label: 'Régimen Agrario (Ley 31047)',
-    descripcion: 'Trabajadores del agro. Aportaciones reducidas, bonificación por cierre de faena, jornada acumulativa.',
-    baseLegal: 'Ley 31047, Ley de Promoción Agraria',
+    label: 'Régimen Agrario (Ley 31110)',
+    descripcion: 'Trabajadores del agro. Remuneración diaria con gratificación y CTS prorrateadas, BETA 30% RMV (no remunerativa), EsSalud 6% hasta 2028.',
+    baseLegal: 'Ley 31110, Reglamento D.S. 005-2021-MIDAGRI, Ley 31969',
   },
   construccion: {
     label: 'Construcción Civil',
@@ -391,13 +425,18 @@ export const REGIMENES_INFO: Record<Regimen, { label: string; descripcion: strin
   },
   cas: {
     label: 'CAS (Sector Público)',
-    descripcion: 'Contratación Administrativa de Servicios. Sin CTS, sin gratificaciones, sin utilidades.',
-    baseLegal: 'Decreto Legislativo 1057, modificatorias',
+    descripcion: 'Contratación Administrativa de Servicios. Gratificaciones y CTS progresivas desde 2026 (10% en 2026 hasta 100% en 2030). Sin utilidades.',
+    baseLegal: 'D.Leg. 1057, Ley 32563, Ley 32732, D.S. 142-2026-EF',
   },
   microempresa: {
     label: 'Microempresa (Ley 28015)',
-    descripcion: 'Hasta 10 trabajadores. Sin CTS, sin gratificaciones, sin utilidades.',
-    baseLegal: 'Ley 28015, Ley de Formalización y Promoción de la Micro y Pequeña Empresa',
+    descripcion: 'Ventas hasta 150 UIT e inscrita en REMYPE. Sin CTS ni gratificaciones; 15 días de vacaciones.',
+    baseLegal: 'TUO Ley MYPE (D.S. 013-2013-PRODUCE), D.Leg. 1086',
+  },
+  pequenaEmpresa: {
+    label: 'Pequeña Empresa (REMYPE)',
+    descripcion: 'Ventas de 150 a 1,700 UIT e inscrita en REMYPE. Media gratificación, CTS del 50% y 15 días de vacaciones.',
+    baseLegal: 'TUO Ley MYPE (D.S. 013-2013-PRODUCE), D.Leg. 1086',
   },
   jornal: {
     label: 'Jornal Diario',

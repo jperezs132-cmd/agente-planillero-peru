@@ -7,9 +7,11 @@ export async function POST(req: NextRequest) {
     data.regimen as Regimen,
     Number(data.remuneracionMensual),
     Number(data.mesesTrabajados),
-    Number(data.diasVacaciones) || 30,
+    data.diasVacaciones ? Number(data.diasVacaciones) : undefined,
     Number(data.diasCese) || 0,
     Number(data.utilidadesAnuales) || 0,
+    data.anio ? Number(data.anio) : undefined,
+    Boolean(data.tieneAsignacionFamiliar),
   );
   return NextResponse.json(result);
 }

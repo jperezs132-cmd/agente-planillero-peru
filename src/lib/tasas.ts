@@ -38,3 +38,42 @@ export const TASAS_2026 = {
   HORAS_DIARIAS: 8,
   DIAS_MES: 30,
 } as const
+
+// ---------------------------------------------------------------------------
+// Parámetros por régimen (investigados en fuentes oficiales y prensa jurídica, dic 2026)
+// ---------------------------------------------------------------------------
+export const ANIO_VIGENCIA = 2026
+
+// Bonificación extraordinaria sobre la gratificación: equivale al aporte a EsSalud (9%; 6.75% si EPS).
+export const BONIFICACION_EXTRAORDINARIA = 0.09
+
+// Agrario (Ley 31110 y su reglamento D.S. 005-2021-MIDAGRI)
+export const AGRARIO = {
+  GRATIFICACION: 0.1666, // % de la remuneración básica (prorrateo mensual)
+  CTS: 0.0972, // % de la remuneración básica (prorrateo mensual)
+  BETA_SOBRE_RMV: 0.3, // Bonificación Especial por Trabajo Agrario: 30% de la RMV, no remunerativa
+} as const
+
+// Minería: remuneración mínima = RMV + 25% (S/ 1,537.50 con RMV 1,230)
+export const MINERO_ADICIONAL_RMV = 0.25
+
+// CAS: Ley 32563, Ley 32732 (40.ª DCF) y D.S. 142-2026-EF.
+// Gratificaciones (julio y diciembre) y CTS (se paga al cese) crecen por año hasta 100% en 2030.
+export const CAS = {
+  PORCENTAJE_POR_ANIO: { 2026: 0.1, 2027: 0.2, 2028: 0.3, 2029: 0.5, 2030: 1.0 } as Record<number, number>,
+  GRATIFICACION_MINIMO_2026: 300, // piso solo para el año fiscal 2026
+} as const
+
+// Micro y pequeña empresa (TUO Ley MYPE, D.S. 013-2013-PRODUCE; D.Leg. 1086). Requiere inscripción en REMYPE.
+export const MYPE = {
+  GRATIFICACION_FACTOR: 0.5, // pequeña empresa: media remuneración
+  CTS_FACTOR: 0.5, // pequeña empresa: 15 días por año (50% del régimen general)
+  VACACIONES_DIAS: 15,
+} as const
+
+// Construcción civil: convenio colectivo vigente del 01/01/2026 al 31/12/2026
+export const CONSTRUCCION_2026 = {
+  JORNAL_BASICO: { operario: 89.3, oficial: 69.75, peon: 62.8 },
+  FONDO_CAPACITACION: 0.0045, // sobre el jornal básico diario
+  VIGENTE_HASTA: '2026-12-31',
+} as const
