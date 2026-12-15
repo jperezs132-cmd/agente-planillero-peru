@@ -11,15 +11,7 @@ async function main() {
   await db.eventoCalendario.deleteMany();
   await db.user.deleteMany();
 
-  // ============ USUARIO ADMIN ============
-  await db.user.create({
-    data: {
-      email: 'admin@planillero.pe',
-      name: 'Administrador',
-      password: '$2a$10$placeholder',
-      role: 'admin',
-    },
-  });
+  // Los usuarios se crean con POST /api/admin/init (contrasenas desde variables de entorno)
 
   // ============ EMPRESAS DE EJEMPLO ============
   const empresas = [

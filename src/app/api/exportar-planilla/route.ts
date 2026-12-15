@@ -1,13 +1,16 @@
 import { NextRequest } from 'next/server';
 import { db } from '@/lib/db';
+import { getAuthScope, scopeWhere } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
+  const scope = scopeWhere(await getAuthScope());
+  if (!scope) return new Response('No autorizado', { status: 401 });
   const { searchParams } = new URL(req.url);
   const planillaId = searchParams.get('planillaId');
   if (!planillaId) return new Response('planillaId requerido', { status: 400 });
 
-  const planilla = await db.planilla.findUnique({
-    where: { id: planillaId },
+  const planilla = await db.planilla.findFirst({
+    where: { id: planillaId, ...scope },
     include: {
       empresa: true,
       detalles: { include: { trabajador: true } },

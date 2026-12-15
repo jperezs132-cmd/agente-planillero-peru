@@ -6,7 +6,9 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
+import crypto from 'crypto'
 import { db } from '@/lib/db'
+import { getAuthScope } from '@/lib/auth'
 
 // Helper robusto para hashear contraseñas (hashSync evita problemas de Promise en serverless)
 function hashPassword(plain: string): string {
@@ -16,7 +18,25 @@ function hashPassword(plain: string): string {
   return hash
 }
 
-export async function GET() {
+// Autorizacion del endpoint de inicializacion:
+// - super_admin con sesion valida, o
+// - header "x-init-token" igual a la variable de entorno INIT_TOKEN (para sembrar una BD vacia)
+async function autorizado(req: NextRequest, soloSuperAdmin = false): Promise<boolean> {
+  const scope = await getAuthScope()
+  if (scope.authenticated && scope.superAdmin) return true
+  if (soloSuperAdmin) return false
+  const esperado = process.env.INIT_TOKEN
+  const recibido = req.headers.get('x-init-token')
+  if (!esperado || !recibido) return false
+  const a = Buffer.from(esperado)
+  const b = Buffer.from(recibido)
+  return a.length === b.length && crypto.timingSafeEqual(a, b)
+}
+
+export async function GET(req: NextRequest) {
+  if (!(await autorizado(req))) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  }
   try {
     const orgsCount = await db.organization.count()
     const usersCount = await db.user.count()
@@ -54,6 +74,19 @@ export async function POST(req: NextRequest) {
   const url = new URL(req.url)
   const force = url.searchParams.get('force') === '1'
 
+  // force=1 BORRA TODA LA BASE DE DATOS: solo super_admin y solo si ALLOW_FORCE_RESEED=1
+  if (force) {
+    if (process.env.ALLOW_FORCE_RESEED !== '1' || !(await autorizado(req, true))) {
+      return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+    }
+  } else if (!(await autorizado(req))) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
+  }
+
+  // Contrasenas iniciales: de variables de entorno o aleatorias (se muestran una sola vez)
+  const adminPass = process.env.SEED_ADMIN_PASSWORD || crypto.randomBytes(12).toString('base64url')
+  const demoPass = process.env.SEED_DEMO_PASSWORD || crypto.randomBytes(12).toString('base64url')
+
   try {
     const orgsCount = await db.organization.count()
     if (orgsCount > 0 && !force) {
@@ -79,7 +112,7 @@ export async function POST(req: NextRequest) {
     await db.organization.deleteMany()
 
     // ============ SUPER ADMIN (tú, dueño del SaaS) ============
-    const superAdminPassword = hashPassword('Planillero2026!Pe')
+    const superAdminPassword = hashPassword(adminPass)
     const now = new Date()
     await db.user.create({
       data: {
@@ -119,7 +152,7 @@ export async function POST(req: NextRequest) {
     }
 
     // ============ USUARIO ADMIN DE LA ORG DEMO ============
-    const orgAdminPassword = hashPassword('demo1234')
+    const orgAdminPassword = hashPassword(demoPass)
     await db.user.create({
       data: {
         email: 'demo@indusur.pe',
@@ -347,12 +380,12 @@ export async function POST(req: NextRequest) {
       credenciales: {
         super_admin: {
           email: 'admin@planillero.pe',
-          password: 'Planillero2026!Pe',
+          password: process.env.SEED_ADMIN_PASSWORD ? '(definida en SEED_ADMIN_PASSWORD)' : adminPass,
           role: 'super_admin (ve todas las organizaciones)',
         },
         org_demo: {
           email: 'demo@indusur.pe',
-          password: 'demo1234',
+          password: process.env.SEED_DEMO_PASSWORD ? '(definida en SEED_DEMO_PASSWORD)' : demoPass,
           role: 'org_admin (solo ve su organizacion)',
         },
       },

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
+import { limitar, ipDe } from '@/lib/rate-limit'
+import { validarPassword } from '@/lib/password-policy'
 
 // Helper robusto (hashSync evita problemas de Promise en serverless)
 function hashPassword(plain: string): string {
@@ -13,6 +15,10 @@ function hashPassword(plain: string): string {
 // POST /api/auth/register — Registro público de nueva organización + usuario admin
 export async function POST(req: NextRequest) {
   try {
+    const rl = limitar(`register:${ipDe(req.headers)}`, 5, 60 * 60 * 1000)
+    if (!rl.permitido) {
+      return NextResponse.json({ message: 'Demasiados intentos. Inténtalo más tarde.' }, { status: 429 })
+    }
     const body = await req.json()
     const { ruc, razonSocial, email, password, representante, telefono } = body
 
@@ -26,8 +32,9 @@ export async function POST(req: NextRequest) {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ message: 'Email inválido' }, { status: 400 })
     }
-    if (!password || password.length < 6) {
-      return NextResponse.json({ message: 'Contraseña mínima 6 caracteres' }, { status: 400 })
+    const errPass = validarPassword(password)
+    if (errPass) {
+      return NextResponse.json({ message: errPass }, { status: 400 })
     }
 
     // Verificar que el RUC no esté registrado

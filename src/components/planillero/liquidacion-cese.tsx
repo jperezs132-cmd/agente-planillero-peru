@@ -11,6 +11,7 @@ import { Separator } from '@/components/ui/separator';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { FileText, Printer, User, Calendar, Calculator, AlertTriangle, CheckCircle2 } from 'lucide-react';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface TrabajadorInfo {
   id: string;
@@ -25,7 +26,7 @@ interface TrabajadorInfo {
   afp: string | null;
   asignacionFamiliar: boolean;
   hijos: number;
-  empresa: { razonSocial: string; ruc: string; regimen: string };
+  empresa: { razonSocial: string; ruc: string; regimen: string; direccion?: string | null; representante?: string | null };
 }
 
 function nombreCompleto(t: TrabajadorInfo): string {
@@ -41,12 +42,12 @@ export function LiquidacionCese() {
 
   // Cargar trabajadores
   useMemo(() => {
-    fetch('/api/trabajadores')
-      .then(r => r.json())
+    apiFetchArray('/api/trabajadores')
       .then(data => {
         setTrabajadores(data);
         setLoading(false);
-      });
+      })
+      .catch(() => setLoading(false));
   }, []);
 
   const trabajador = trabajadores.find(t => t.id === trabSeleccionado);
@@ -662,7 +663,7 @@ export function LiquidacionCese() {
                   {/* Descuentos - AFP/ONP solo sobre remuneración de días */}
                   <TableRow>
                     <TableCell className="text-xs text-muted-foreground" colSpan={2}>
-                      (-) {trabajador.regimenPension === 'afp' ? `AFP 10% (solo sobre días trabajados)` : trabajador.regimenPension === 'onp' ? `ONP 13% (solo sobre días trabajados)` : 'Sin descuento pensionario'}
+                      (-) {trabajador?.regimenPension === 'afp' ? `AFP 10% (solo sobre días trabajados)` : trabajador?.regimenPension === 'onp' ? `ONP 13% (solo sobre días trabajados)` : 'Sin descuento pensionario'}
                       <div className="text-[9px]">Los beneficios sociales (CTS, gratif, vac.) NO están afectos a AFP/ONP</div>
                     </TableCell>
                     <TableCell className="text-xs text-right font-mono">S/ {(calculo.descuentoAFP + calculo.descuentoONP).toFixed(2)}</TableCell>

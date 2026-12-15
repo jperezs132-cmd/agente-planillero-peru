@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import bcrypt from 'bcryptjs'
 import { db } from '@/lib/db'
+import { limitar, ipDe } from '@/lib/rate-limit'
+import { validarPassword } from '@/lib/password-policy'
 
 function hashPassword(plain: string): string {
   const salt = bcrypt.genSaltSync(10)
@@ -17,9 +19,14 @@ export async function POST(req: NextRequest) {
     if (!token) {
       return NextResponse.json({ message: 'Token requerido' }, { status: 400 })
     }
-    if (!password || password.length < 6) {
+    const rl = limitar(`reset:${ipDe(req.headers)}`, 10, 60 * 60 * 1000)
+    if (!rl.permitido) {
+      return NextResponse.json({ message: 'Demasiados intentos. Inténtalo más tarde.' }, { status: 429 })
+    }
+    const errPass = validarPassword(password)
+    if (errPass) {
       return NextResponse.json(
-        { message: 'La contraseña debe tener al menos 6 caracteres' },
+        { message: errPass },
         { status: 400 }
       )
     }

@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getOrgId } from '@/lib/auth'
+import { getOrgId, getAuthScope, scopeWhere } from '@/lib/auth'
 
 export async function GET(req: NextRequest) {
-  const orgId = await getOrgId()
-  if (!orgId) {
+  const scope = scopeWhere(await getAuthScope())
+  if (!scope) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
   const { searchParams } = new URL(req.url)
   const trabajadorId = searchParams.get('trabajadorId')
   const periodo = searchParams.get('periodo')
-  const where: any = { organizationId: orgId }
+  const where: any = { ...scope }
   if (trabajadorId) where.trabajadorId = trabajadorId
   if (periodo) where.periodo = periodo
   const adelantos = await db.adelanto.findMany({

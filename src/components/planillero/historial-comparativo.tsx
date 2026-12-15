@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { TrendingUp, TrendingDown, Users, Wallet, DollarSign, Calendar } from 'lucide-react';
 import { LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend, Area, AreaChart } from 'recharts';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface HistorialData {
   planillas: Array<{
@@ -23,8 +24,7 @@ export function HistorialComparativo() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch('/api/planillas')
-      .then(r => r.json())
+    apiFetchArray('/api/planillas')
       .then(planillas => {
         // Aplanar datos
         const items = planillas.flatMap((p: any) =>

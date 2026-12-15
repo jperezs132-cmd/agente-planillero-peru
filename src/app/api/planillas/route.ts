@@ -1,17 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { calcularPlanilla, type InputCalculo, type Regimen } from '@/lib/payroll-engine';
-import { getOrgId } from '@/lib/auth';
+import { getOrgId, getAuthScope, scopeWhere } from '@/lib/auth';
 
 export async function GET(req: NextRequest) {
-  const orgId = await getOrgId();
-  if (!orgId) {
+  const scope = scopeWhere(await getAuthScope());
+  if (!scope) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
   const { searchParams } = new URL(req.url);
   const empresaId = searchParams.get('empresaId');
   const planillas = await db.planilla.findMany({
-    where: { organizationId: orgId, ...(empresaId ? { empresaId } : {}) },
+    where: { ...scope, ...(empresaId ? { empresaId } : {}) },
     include: {
       empresa: true,
       detalles: { include: { trabajador: true } },

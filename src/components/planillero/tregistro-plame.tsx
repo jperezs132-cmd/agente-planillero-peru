@@ -10,6 +10,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FileSpreadsheet, Info, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { toast } from 'sonner';
 import { REGIMENES_INFO } from '@/lib/payroll-engine';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface Empresa { id: string; razonSocial: string; ruc: string; regimen: string; }
 interface Trabajador {
@@ -25,12 +26,12 @@ export function TRegistroPlame() {
   const [validaciones, setValidaciones] = useState<Record<string, Array<{tipo: string; msg: string}>>>({});
 
   useEffect(() => {
-    fetch('/api/empresas').then(r => r.json()).then(setEmpresas);
+    apiFetchArray('/api/empresas').then(setEmpresas);
   }, []);
 
   useEffect(() => {
     if (empresaId) {
-      fetch(`/api/trabajadores?empresaId=${empresaId}`).then(r => r.json()).then(data => {
+      apiFetchArray(`/api/trabajadores?empresaId=${empresaId}`).then(data => {
         setTrabajadores(data);
         // Validaciones T-REGISTRO
         const val: Record<string, Array<{tipo: string; msg: string}>> = {};

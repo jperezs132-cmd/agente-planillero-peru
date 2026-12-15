@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { db } from '@/lib/db'
-import { getOrgId } from '@/lib/auth'
+import { getOrgId, getAuthScope, scopeWhere } from '@/lib/auth'
 
 export async function GET() {
-  const orgId = await getOrgId()
-  if (!orgId) {
+  const scope = scopeWhere(await getAuthScope())
+  if (!scope) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
   const empresas = await db.empresa.findMany({
-    where: { organizationId: orgId },
+    where: { ...scope },
     include: { _count: { select: { trabajadores: true, planillas: true } } },
     orderBy: { razonSocial: 'asc' },
   })

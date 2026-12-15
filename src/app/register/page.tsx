@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Calculator, Loader2, Building2 } from 'lucide-react'
 import Link from 'next/link'
+import { validarPassword } from '@/lib/password-policy'
 
 export default function RegisterPage() {
   const router = useRouter()
@@ -35,8 +36,9 @@ export default function RegisterPage() {
       return
     }
 
-    if (form.password.length < 6) {
-      setError('La contraseña debe tener al menos 6 caracteres')
+    const errPass = validarPassword(form.password)
+    if (errPass) {
+      setError(errPass)
       setLoading(false)
       return
     }

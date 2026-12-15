@@ -11,6 +11,7 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { FileText, Printer, User, Eye } from 'lucide-react';
 import { toast } from 'sonner';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface TrabajadorRaw {
   id: string;
@@ -121,8 +122,7 @@ export function CertificadoTrabajo() {
 
   // CORREGIDO: useEffect en lugar de useMemo
   useEffect(() => {
-    fetch('/api/trabajadores')
-      .then(r => r.json())
+    apiFetchArray('/api/trabajadores')
       .then(data => {
         setTrabajadores(data);
         setLoading(false);

@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { db } from '@/lib/db';
+import { getAuthScope, scopeWhere } from '@/lib/auth';
 
 // Devuelve todos los trabajadores con su fecha de ingreso y empresa
 // Para que el calendario pueda mostrar aniversarios laborales
 export async function GET() {
+  const scope = scopeWhere(await getAuthScope());
+  if (!scope) return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   const trabajadores = await db.trabajador.findMany({
-    where: { situacion: 'activo' },
+    where: { situacion: 'activo', ...scope },
     include: {
       empresa: {
         select: { razonSocial: true, regimen: true },

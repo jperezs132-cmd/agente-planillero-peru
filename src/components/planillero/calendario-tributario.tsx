@@ -13,6 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { obtenerFeriado, esDomingo, TODOS_FERIADOS, feriadosDelMes, type Feriado } from '@/lib/feriados-pe';
+import { apiFetchArray } from '@/lib/api-fetch';
 
 interface Evento {
   id: string;
@@ -97,8 +98,8 @@ export function CalendarioTributario() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      fetch('/api/calendario').then(r => r.json()),
-      fetch('/api/trabajadores/fechas-ingreso').then(r => r.json()).catch(() => []),
+      apiFetchArray('/api/calendario'),
+      apiFetchArray('/api/trabajadores/fechas-ingreso'),
     ]).then(([evs, anivs]) => {
       if (!cancelled) {
         setEventos(evs);
@@ -111,9 +112,7 @@ export function CalendarioTributario() {
 
   // Recargar después de crear evento
   async function recargar() {
-    const res = await fetch('/api/calendario');
-    const data = await res.json();
-    setEventos(data);
+    setEventos(await apiFetchArray('/api/calendario'));
   }
 
   // Genera la cuadrícula del mes (6 semanas x 7 días)

@@ -1,32 +1,34 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+import { getToken } from 'next-auth/jwt'
 
-// Middleware de autenticación
-// - API routes: responden 401 si no hay sesión
-// - Páginas: NO se redirigen aquí (useSession en page.tsx lo maneja)
-// Esto evita loops de redirección entre middleware y useEffect
-export function middleware(request: NextRequest) {
+// Middleware de autenticacion
+// - API routes: responden 401 si no hay una sesion VALIDA (se verifica la firma del JWT)
+// - Paginas: NO se redirigen aqui (useSession en page.tsx lo maneja)
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // Solo proteger rutas API (no páginas, no assets)
+  // Solo proteger rutas API (no paginas, no assets)
   if (!pathname.startsWith('/api/')) {
     return NextResponse.next()
   }
 
-  // Rutas API públicas — no requieren autenticación
-  const publicApis = ['/api/auth', '/api/admin/init', '/api/parametros', '/api/normas']
-  const isPublic = publicApis.some((p) => pathname.startsWith(p))
-
-  if (isPublic) {
+  // Siempre publicas: login/registro/recuperacion (/api/auth) y /api/admin/init,
+  // que se protege a si misma (token de inicializacion o super_admin).
+  const alwaysPublic = ['/api/auth', '/api/admin/init']
+  if (alwaysPublic.some((p) => pathname.startsWith(p))) {
     return NextResponse.next()
   }
 
-  // Verificar cookie de sesión de NextAuth
-  const sessionToken =
-    request.cookies.get('next-auth.session-token')?.value ||
-    request.cookies.get('__Secure-next-auth.session-token')?.value
+  // Publicas SOLO para lectura (GET). Modificarlas exige sesion.
+  const publicReadOnly = ['/api/parametros', '/api/normas']
+  if (request.method === 'GET' && publicReadOnly.some((p) => pathname.startsWith(p))) {
+    return NextResponse.next()
+  }
 
-  if (!sessionToken) {
+  // Verifica firma y vigencia del JWT de NextAuth (maneja cookies fragmentadas)
+  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+  if (!token) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 })
   }
 

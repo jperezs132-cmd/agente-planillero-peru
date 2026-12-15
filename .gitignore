@@ -83,3 +83,7 @@ Caddyfile
 
 # Tests
 /tests/
+# bases de datos locales
+*.db
+*.db-journal
+db/*.db
