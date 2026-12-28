@@ -63,24 +63,37 @@ export const authOptions: NextAuthOptions = {
 }
 
 // Helper para obtener organizationId del usuario actual (server-side)
+// Si no hay sesión (uso personal sin auth), devuelve la primera organización
 export async function getOrgId(): Promise<string | null> {
   try {
     const session = await getServerSession(authOptions)
     const orgId = (session?.user as any)?.organizationId
-    return orgId || null
+    if (orgId) return orgId
+
+    // Sin sesión — devolver la primera organización disponible (uso personal)
+    const firstOrg = await db.organization.findFirst()
+    return firstOrg?.id || null
   } catch (e) {
     console.error('[getOrgId] Error:', e)
-    return null
+    // Fallback: buscar cualquier organización
+    try {
+      const firstOrg = await db.organization.findFirst()
+      return firstOrg?.id || null
+    } catch {
+      return null
+    }
   }
 }
 
 // Helper para super-admin (ve todas las organizaciones)
+// Sin auth, siempre es super_admin (uso personal)
 export async function isSuperAdmin(): Promise<boolean> {
   try {
     const session = await getServerSession(authOptions)
-    return (session?.user as any)?.role === 'super_admin'
-  } catch (e) {
-    console.error('[isSuperAdmin] Error:', e)
-    return false
+    if ((session?.user as any)?.role === 'super_admin') return true
+    // Sin sesión — modo personal, acceso total
+    return true
+  } catch {
+    return true
   }
 }

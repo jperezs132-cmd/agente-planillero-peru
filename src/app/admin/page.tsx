@@ -1,7 +1,6 @@
 'use client'
 
 import { useState, useEffect, useCallback } from 'react'
-import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -59,7 +58,6 @@ interface UserData {
 }
 
 export default function AdminPanel() {
-  const { data: session, status } = useSession()
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [orgs, setOrgs] = useState<OrgData[]>([])
@@ -85,15 +83,8 @@ export default function AdminPanel() {
   }, [])
 
   useEffect(() => {
-    if (status === 'unauthenticated') router.push('/login')
-    if (status === 'authenticated') {
-      if ((session.user as any)?.role !== 'super_admin') {
-        router.push('/')
-      } else {
-        loadData()
-      }
-    }
-  }, [status, session, router, loadData])
+    loadData()
+  }, [loadData])
 
   async function handleResetPassword(user: UserData) {
     setResetting(true)
